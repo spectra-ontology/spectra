@@ -7,7 +7,8 @@ Spec: scripts/capability/answer/answer_pipeline/system_prompt.md Rule 29/30
 위임한 뒤 로컬 Qdrant HTTP query를 요청한다. 인코더 정책·모델 로딩의 구현은
 scripts/common/common/embedding_registry.py에 있다. 이 모듈은 chat 합성을 하지 않는다.
 
-출력에는 probe 이름·질의·컬렉션·specNumber/Release 범위와 반환 hit를 기록한다.
+한 번에 실행하는 probe마다 고유한 이름을 지정한다. 출력에는 probe 이름·질의·
+컬렉션·specNumber/Release 범위와 반환 hit를 기록한다.
 주 TS/TR 컬렉션은 기본으로 최신 본문을, release_filter 지정 시 해당 판본을 조회한다.
 절 참조만 담긴 문장은 기본 결과에서 분리하며 include_references=true로 함께 조회할 수 있다.
 점수는 소수점 네 자리로 반올림하고, text_head는 공백을 정규화한 앞 280자다.
@@ -20,7 +21,7 @@ CLI는 .env 값을 기존 환경 변수를 덮어쓰지 않고 읽으며 JSON �
 """
 from __future__ import annotations
 
-__version__ = "1.1.3"
+__version__ = "1.1.4"
 
 import argparse
 import json
@@ -140,6 +141,15 @@ def run_probes(probes: list[dict]) -> list[dict]:
 
     probe 수와 hit 수의 최소 조건을 검사하거나 publication/answer 게이트를 실행하지 않는다.
     """
+    # 조회 기록은 이름으로 요청과 결과를 연결하므로 검색 전에 전체 입력을 검사한다.
+    names = set()
+    for probe in probes:
+        name = probe.get("name") if isinstance(probe, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("각 probe에 이름(name)을 지정하세요")
+        if name in names:
+            raise ValueError(f"중복 probe 이름 {name!r} — 요청마다 다른 이름을 지정하세요")
+        names.add(name)
     results = []
     for p in probes:
         window = candidate_limit(p.get('top', 8))
@@ -180,7 +190,10 @@ def main() -> int:
     probes = json.loads(Path(args.probes).read_text())
     # 인코더 선택·정책 검사는 registry에 위임한다.
     # 최소 probe/hit 수 조건은 이 CLI가 검사하지 않는다.
-    results = run_probes(probes)
+    try:
+        results = run_probes(probes)
+    except ValueError as exc:
+        ap.error(str(exc))
     write_json_atomic(Path(args.out), results)
     print(f"wrote {len(results)} probe results -> {args.out}", file=sys.stderr)
     return 0

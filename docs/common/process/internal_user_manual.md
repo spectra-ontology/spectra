@@ -580,7 +580,7 @@ cp logs/capability/answer/manual_inputs/first_question.md \
 ```bash
 A=scripts/capability/answer/answer_pipeline/audit_answer.py
 C=docs/capability/answer/cases/first_question
-"$PY" -B "$A" --answer "$C/01_spectra_answer.md" --strict
+"$PY" -B "$A" --answer "$C/01_spectra_answer.md" --strict --verbose
 "$PY" -B "$A" --answer "$C/01_spectra_answer_audit_trail.md" --strict
 "$PY" -B "$A" --doctrine-scan
 "$PY" -B "$A" --code-neutrality
@@ -590,13 +590,15 @@ C=docs/capability/answer/cases/first_question
 본문 조회 단계로 돌아가 수정·재생성하세요. 검사와 기준은 유지합니다.
 
 감사의 `n/a`(적용 대상 아님)·advisory(참고)·판정 불가 항목도 확인합니다.
-`--strict`는 진행을 차단하는 blocking 계층의 결과를 종료 코드에 반영합니다.
+`--strict`는 진행을 차단하는 검사의 결과를 종료 코드에 반영합니다. 초안은 아직 최종 해시가 없어
+종료 코드가 0이어도 `HAND-PATCH`(R50)가 `unknown`일 수 있습니다.
 주장의 의미적 타당성은 원문 대조와 독립 검토로 함께 확인하세요.
 
 **TS 한 건만 구축했다면** WG별 `domain_synonyms.json`이 없거나 질문과 일치하는 기능이 없어
 어휘 확장이나 카탈로그 결과가 0건일 수 있습니다. TS 38.331·ASN.1 근거가 필요한 질문은
 규칙 16·19·20의 참고 결과와 미확인 항목을 함께 기록합니다. `probe_entity_partitions.py`는
-선택 WG의 `tdocNumber`·`crNumber`·`specNumber`·`sectionId`를 정확히 대조합니다. 검색 결과가
+선택한 WG의 `tdocNumber`·`crNumber`·`specNumber`·`sectionId`를 정확히 대조합니다.
+규격 번호나 CR 번호는 `--wg 1 --id 38.214`처럼 WG 번호를 함께 지정합니다. 검색 결과가
 없으면 적재한 범위와 식별자를 확인하고, 필요한 규격과 판본을 다음 조회 대상으로 남기세요.
 
 최종 완료는 다음을 함께 만족할 때 기록합니다.
@@ -606,8 +608,8 @@ C=docs/capability/answer/cases/first_question
 3. 검토에서 나온 쟁점을 새 근거로 처리했으며, 남은 불확실성은 답변에 반영했습니다.
 4. 규칙 절차의 `board_write_retrieval_log.py --seal-answer`로 최종 본문 해시를 기록하고 해시 기록 후 감사를 다시 확인했습니다.
 
-최종 해시 기록은 최종 파일의 SHA-256 해시를 기록하는 절차입니다. 검색·작성·독립 검토를 마친
-본문의 해시를 기록하고 감사를 다시 실행합니다. `generate_answer.py`는 검색 맥락과 근거 검증을 돕고,
+최종 감사에서 `HAND-PATCH`가 `unknown`이면 본문 파일과 `provenance.answer_sha256`을
+확인하고 다시 검사합니다. `generate_answer.py`는 검색 맥락과 근거 검증을 돕고,
 최종 문장은 승인 에이전트가 작성합니다. 세부 순서는
 [spectra-answer 기준 절차](../../../.claude/skills/spectra-answer/SKILL.md)를 따르세요.
 

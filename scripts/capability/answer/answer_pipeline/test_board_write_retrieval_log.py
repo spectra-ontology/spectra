@@ -256,6 +256,32 @@ class ProbeParameterTests(unittest.TestCase):
         self.driver['embed'].assert_not_called()
         self.qpost.assert_not_called()
 
+    def test_duplicate_probe_names_are_rejected_before_search_and_when_logging_old_results(self):
+        specs = [{"name": "same", "collection": "synthetic_chunks", "query": "same", "top": top}
+                 for top in (2, 9)]
+        with self.assertRaisesRegex(ValueError, "중복.*same"):
+            self.driver["run_probes"](specs)
+        self.driver["local_encoder_for"].assert_not_called()
+        self.driver["embed"].assert_not_called()
+        self.qpost.assert_not_called()
+        with contextlib.redirect_stderr(io.StringIO()):
+            results = [self.driver["run_probes"]([spec])[0] for spec in specs]
+        for requests, responses in ((specs, results), (specs, results[:1]), (specs[:1], results)):
+            with self.subTest(requests=requests, responses=responses), \
+                    self.assertRaisesRegex(ValueError, "중복.*same"):
+                writer.build_probe_records(responses, requests)
+
+    def test_distinct_probe_names_bind_reordered_results_with_multiple_hits(self):
+        specs = [{"name": f"p{top}", "collection": "synthetic_chunks", "query": "same", "top": top}
+                 for top in (2, 9)]
+        self.qpost.return_value = {"result": {"points": [
+            {"id": i, "score": .8, "payload": {"text": "body"}} for i in range(3)]}}
+        with contextlib.redirect_stderr(io.StringIO()):
+            results = self.driver["run_probes"](specs)
+        rows, unmatched = writer.build_probe_records(results[::-1], specs)
+        self.assertEqual(unmatched, [])
+        self.assertEqual([(row["limit"], len(row["hits"])) for row in rows], [(9, 3), (2, 2)])
+
     def test_tr_latest_and_pinned_search_use_tr_document_identity_for_every_wg(self):
         for wg in (1, 2, 3, 4, 5):
             for release in (None, 'Rel-16'):
@@ -477,6 +503,82 @@ class AuditInputTests(unittest.TestCase):
         self.run_cli(*replace, "--regenerations", self.save("events", next_event))
         self.run_cli("--seal-answer")
         self.assertEqual(self.read()["regenerations"], [event, next_event])
+
+    def test_first_seal_and_refresh_require_the_latest_regeneration(self):
+        self.run_cli("--chunks", self.chunks, "--probe-results", self.probes)
+        first = {"reason": "retry", "reprobed": ["p1"],
+                 "answer_sha256_after": hashlib.sha256(self.answer.read_bytes()).hexdigest()}
+        self.run_cli("--regenerations", self.save("events", first))
+        self.answer.write_bytes(b"second")
+        second = {**first, "answer_sha256_after": hashlib.sha256(self.answer.read_bytes()).hexdigest()}
+        self.run_cli("--regenerations", self.save("events", second))
+        sweep = self.save("sweep", self.sweep)
+        for changed in (b"unexpected", b"draft\r\n"):
+            with self.subTest(answer=changed):
+                self.answer.write_bytes(changed)
+                self.assert_rejected("--seal-answer", "--dry-run")
+                self.assert_rejected("--seal-answer")
+                self.assert_rejected("--chunks", self.chunks)
+                self.assert_rejected("--toc-sweep", sweep)
+                self.assertTrue(self.audit.check_answer_hand_patch(self.answer, self.read())["unknown"])
+        self.answer.write_bytes(b"second")
+        self.run_cli("--seal-answer")
+        self.assertEqual(self.read()["provenance"]["answer_sha256"], second["answer_sha256_after"])
+        self.answer.write_bytes(b"draft\r\n")
+        self.assert_rejected("--seal-answer")
+        self.assertFalse(self.audit.check_answer_hand_patch(self.answer, self.read())["passed"])
+        self.run_cli("--regenerations", self.save("events", first))
+        self.run_cli("--seal-answer")
+        self.assertEqual(self.read()["regenerations"], [first, second, first])
+
+    def test_first_seal_checks_reprobed_names_on_the_latest_event_only(self):
+        self.run_cli("--chunks", self.chunks, "--probe-results", self.probes)
+        original = self.read()
+        event = {"reason": "retry", "reprobed": ["p1"],
+                 "answer_sha256_after": hashlib.sha256(self.answer.read_bytes()).hexdigest()}
+        for changed in ({"reprobed": ["p2"]}, {"reprobed": []}, {"reason": " "}):
+            with self.subTest(changed=changed):
+                self.save("retrieval_log", {**original, "regenerations": [event, {**event, **changed}]})
+                self.assert_rejected("--seal-answer")
+        self.save("retrieval_log", {**original, "regenerations": [{**event, "reprobed": ["p2"]}, event]})
+        self.run_cli("--seal-answer")
+        self.assertTrue(self.audit.check_answer_hand_patch(self.answer, self.read())["passed"])
+
+    def test_duplicate_probe_specs_leave_log_and_body_untouched(self):
+        self.run_cli("--chunks", self.chunks)
+        specs = self.save("specs", [{"name": "p1", "top": top} for top in (2, 9)])
+        self.assert_rejected("--chunks", self.chunks, "--probes", specs, "--probe-results", self.probes)
+
+    def test_new_regenerations_supersede_legacy_records_and_retries_are_idempotent(self):
+        self.run_cli("--chunks", self.chunks, "--probe-results", self.probes)
+        log = self.read()
+        old = {"reason": "retry", "reprobed": ["p1"],
+               "answer_sha256": hashlib.sha256(self.answer.read_bytes()).hexdigest()}
+        log["provenance"]["regeneration_records"] = [old]
+        self.save("retrieval_log", log)
+        self.answer.write_bytes(b"new")
+        self.assert_rejected("--seal-answer")
+        digest = hashlib.sha256(self.answer.read_bytes()).hexdigest()
+        events = [{"reason": reason, "reprobed": ["p1"], "answer_sha256_after": digest}
+                  for reason in ("first check", "second check")]
+        for _ in range(2):
+            self.run_cli("--regenerations", self.save("events", events))
+        self.assertEqual(self.read()["regenerations"], events)
+        self.run_cli("--seal-answer")
+        self.answer.write_bytes(b"draft\r\n")
+        self.assert_rejected("--seal-answer")
+        self.assertFalse(self.audit.check_answer_hand_patch(self.answer, self.read())["passed"])
+
+    def test_existing_seal_remains_valid_with_unrelated_older_regeneration(self):
+        self.run_cli("--chunks", self.chunks, "--probe-results", self.probes)
+        self.run_cli("--seal-answer")
+        original = self.read()
+        prior = {"reason": "retry", "reprobed": ["older"], "answer_sha256_after": "a" * 64}
+        self.save("retrieval_log", {**original, "regenerations": [prior]})
+        self.run_cli("--chunks", self.chunks)
+        self.run_cli("--seal-answer")
+        self.assertEqual(self.read()["provenance"]["answer_sha256"], original["provenance"]["answer_sha256"])
+        self.assertTrue(self.audit.check_answer_hand_patch(self.answer, self.read())["passed"])
 
     def test_regeneration_requires_actual_hash_reason_and_logged_probe_before_reseal(self):
         self.run_cli("--chunks", self.chunks, "--probe-results", self.probes)

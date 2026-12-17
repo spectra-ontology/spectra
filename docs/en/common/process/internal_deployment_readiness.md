@@ -55,45 +55,43 @@ Existing feature-planning distribution history is also checked against the manif
 Keep personal feedback and execution records locally. Apply code and rule changes intended for sharing to the canonical distribution source
 without local execution records, and create a new candidate.
 
-Check stage connections in the selected copy.
+The stage graph check needs PyYAML. From the development repository root, set `PY` to the absolute
+path of a Python interpreter with the installation packages. The default below assumes a CPU
+installation. For GPU, use `.venv/bin/python`. If needed, run Task 3 through `--plan` in a separate
+copy and use its Python. Keep virtual environments, logs, and test reports outside the candidate.
+
+The release tests run on the same candidate once the stage graph check passes.
+To preview the test list, append `--list` to the last command.
 
 ```bash
 (
-  cd logs/publication/internal-release/candidate || exit 1
-  python3 -B scripts/common/bootstrap/check_stage_graph.py \
-    --source-manifest internal_release_manifest.json
-)
-```
-
-Manage the development repository's Git history locally because it can contain research materials.
-For Git delivery, create a separate distribution history from the reviewed selected source and apply the Git checks in
-the [source-upload inspection guide](internal_components.md).
-The `.git` included in an archive is an independent empty repository used to locate the project root.
-
-In the selected candidate, set `PY` to the absolute path of the prepared installation Python and perform the following check.
-If a virtual environment is not yet available, prepare the installation environment in Task 3 and then return to this check.
-You can inspect the execution list first with `--release --list`.
-
-```bash
-(
-  cd logs/publication/internal-release/candidate || exit 1
+  PY="${PY:-$PWD/scripts/common/bootstrap/.venv-cpu/bin/python}"
+  cd "$PWD/logs/publication/internal-release/candidate" || exit 1
+  "$PY" -B scripts/common/bootstrap/check_stage_graph.py \
+    --all --source-manifest internal_release_manifest.json || exit 1
   "$PY" -B scripts/common/data-integrity/run_all_integrity_checks.py --release
 )
 ```
 
-This check compares the candidate manifest SHAs against the actual files and runs selected synthetic and static regressions sequentially.
-It runs all `test_*.py` directly under `formal/common`; CQ checks use the distributed seeds,
-and document-evidence checks use synthetic inputs generated during the tests.
-Development tests for existing-DB migrations and email analyses outside the distribution scope run separately in their capability directories.
-If needed, retain results including the candidate SHA with `--report /path/to/new-local-report.json`.
-Use this record together with the actual installation, model, and DB verification results from the following tasks to decide the delivery scope.
+`--release` runs selected synthetic and static tests sequentially, checking the manifest and file
+hashes before and after the tests. It runs all `test_*.py` directly under `formal/common`.
+CQ tests use the distributed seeds. Document evidence tests use synthetic inputs generated during
+the tests. Run development tests for existing DB migrations and other email analyses separately in
+their respective directories.
+To save the results and the candidate manifest SHA, use `--report /path/to/new-local-report.json`.
+Review this record alongside the installation, model, and DB checks below when deciding what to distribute.
+
+Keep the development repository’s Git history local because it can contain research materials.
+For Git delivery, create the distribution history in a separate copy and run the
+[code-sharing checks](internal_components.md#share-only-code-from-a-personal-build).
+Keep the archive candidate’s `.git` empty so tools can locate the project root.
 
 <a id="새-가상환경의-설치통합-검증"></a>
 
 ## Task 3. Verify a Small Build in a New Virtual Environment
 
-Prepare the receiving PC's Windows, WSL2, and Docker environment according to the [installation guide](internal_install_guide.md).
-From the selected source root, run the preview, plan, and execution commands in
+Prepare Docker on Ubuntu in WSL2 on Windows or on a Linux Ubuntu host.
+From the root of a separate installation copy, run the preview, plan, and execution commands in
 [installation guide §5.1](internal_install_guide.md#51-verify-a-small-build-with-representative-data) in order.
 Pass the same resource limits, appropriate to the current PC, to all three commands.
 You can use an approved Claude Code or Codex conversation or the user's terminal.
@@ -102,26 +100,31 @@ When verifying installation for a first-time recipient, check before the first `
 and configure package-download and model-cache locations as empty dedicated paths.
 Check the actual paths and mounts for the pip cache (`PIP_CACHE_DIR`, for example) and Hugging Face caches
 (`HF_HUB_CACHE`, `HF_HOME`, and `HUGGINGFACE_HUB_CACHE`).
-The default wheel-cache path created by `bounded` or automatic fallback execution is `logs/common/bootstrap/python-download/wheels`.
-If the package installer is given `--cache-root` or `--wheelhouse`, check those paths too.
-Because `--plan` also installs packages, verify the empty starting state before the first preview command.
-Using packages and models newly downloaded during the same installation in subsequent stages is normal continuous execution.
+The package installer stores wheels under `logs/common/bootstrap/python-download/` in
+`wheels-cpu/` for CPU and `wheels/` for GPU. Package download mode `bounded` uses these directories.
+In `auto` mode, CPU uses the wheel cache immediately and GPU uses it if the direct pip install fails.
+Check any overrides supplied with `--cache-root` or `--wheelhouse`.
+Reuse packages installed by `--plan` for the rest of the same installation.
 
 Execution downloads small TS, meeting, TDoc, CR, TR, and email inputs, then performs initial construction and retrieval followed by Phase 10 and 11 updates.
 At each stage, verify the original processing path and the identities of the actual inputs and outputs.
 
-After execution, inspect the following in `logs/common/bootstrap/smoke-<UTC-timestamp>/result.json`:
+During setup, the installer checks the [pinned BGE-M3 revision and file hashes](../../../../scripts/common/common/local_model.py).
+A fresh model download prints the revision, file count, and total bytes in the terminal.
+If setup fails before the result file exists, check the terminal for the error.
 
-- Overall status, stage exit codes, and source and model versions and SHAs.
-- `original_gates`, actual KG identifiers, and vector-search results.
-- Source-type scope in `coverage` and per-phase verification results in `phase_coverage`.
-- The execution scope in each `steps[].evidence` and the original CQ judgment. `component_only` means verification of an individual component.
-- The locations of the DBs and execution-source directory created by the run.
+After the run, open `logs/common/bootstrap/smoke-<UTC-timestamp>/result.json` and check these fields.
 
-`source_only_work_root` is the path of the execution-source directory created by that verification.
-Continue capability execution from this directory, retaining the absolute `$PY` path to the installation distribution's virtual environment.
-Follow the [user manual](internal_user_manual.md) for commands and result checks.
-Record the source commit, OS and Python, virtual-environment and cache state before installation, actual package, source, and model downloads,
+- Check the final `status`, each step’s `steps[].exit` and `steps[].log`, the distribution’s `source.manifest_sha256`, and the TS source’s `official_source.sha256`.
+- Review the inputs in `coverage` and results in `phase_coverage`, including the final cross-source check `formal.integration`.
+- Check `original_gates` and `bounded_gates`. In the `p7.check.relevance` step, compare `evidence.hits` with `evidence.actual_KG_section_ids`.
+- Inspect `steps[].evidence` where present, including any `full_cq` verdict. `component_only` means the check covered an individual component.
+- Identify the Docker daemon in `namespace.daemon_id`, containers and volumes in `created_services`, and the working directory in `source_only_work_root`.
+
+When `status` is `PASS`, switch to `source_only_work_root` and follow the [user manual](internal_user_manual.md).
+Keep `$PY` set to the absolute path of the Python interpreter in the original installation’s virtual environment.
+
+Record the distribution commit or manifest SHA, OS and Python, virtual-environment and cache state before installation, actual package, source, and model downloads,
 Docker daemon ID and empty-DB verification, execution commands, and exit codes.
 If checking a separate CLI too, record its executable installation, company-account preparation, and actual connection result separately.
 Record a run using existing package or model caches as processing-path integration verification;
@@ -187,8 +190,11 @@ the [installation guide's support table](internal_install_guide.md#52-select-the
 |---|---|
 | Selected TS/TR build | WG, type, specification, and Release for each material; source and body SHAs and identity and content checks in KG and VDB; selected and remaining stages; scope gates, CQs, and actual retrieval |
 | Selected meeting TDoc build and additions | Actual meeting folders and source SHAs, preservation of the initial contract, accumulated KG, VDB, and retrieval, and scope-specific checks |
+| Selected final meeting reports | Official TDoc list metadata, the decision graph, vectors for decision text, and search results |
+| Selected CR packs | Official ZIP SHA, CR cover fields and pack links for the selected WG and Release, vectors for the changed text, and search results |
+| Selected email | Original and normalized messages, the email-only graph, text vectors, and search results |
 | Meetings, TS, TR, and CR through the full path | Selected materials, versions, identifiers, generated results, and original gates and CQs |
-| Email | Reception, normalization, source checks, and prerequisites for the selected E0–E5 stages |
+| Email through the full path | Download, normalization, source checks, and prerequisites for the selected E0–E5 stages |
 | Review inputs such as Feature and Procedure | Inputs validated against your source SHAs, quotations, and actual entities at both ends of each relationship |
 | Retrieval, answers, plans, and reports | Evidence actually retrieved, deliverable inspection results, and independent content review |
 | Meeting and specification updates to a full working build | Target-specific Phase 10 and 11 states, reports, exit codes, and rerun results |
@@ -205,22 +211,33 @@ and for updates and restoration, the [update guide](internal_update_guide.md) an
 
 ## Task 5. Deliver and Clean Up Working Materials
 
-When packaging a reviewed candidate, specify a new archive filename.
+Run the entire block from the development repository root. Choose unused names for the archive and
+its `.sha256` file. If either exists, change `archive` and run the block again.
 
 ```bash
-python3 -B scripts/common/bootstrap/prepare_internal_release.py \
-  --source logs/publication/internal-release/candidate \
-  --archive logs/publication/internal-release/spectra-internal.tar.gz
 (
-  cd logs/publication/internal-release
-  sha256sum spectra-internal.tar.gz > spectra-internal.tar.gz.sha256
-  sha256sum -c spectra-internal.tar.gz.sha256
+  set -o noclobber
+  release="$PWD/logs/publication/internal-release"
+  archive=spectra-internal.tar.gz
+  if [[ -e "$release/$archive.sha256" || -L "$release/$archive.sha256" ]]; then
+    printf '%s already exists\n' "$release/$archive.sha256" >&2
+    exit 1
+  fi
+  python3 -B scripts/common/bootstrap/prepare_internal_release.py \
+    --source "$release/candidate" --archive "$release/$archive" || exit 1
+  cd "$release" || exit 1
+  sha256sum "$archive" > "$archive.sha256" || exit 1
+  sha256sum -c "$archive.sha256"
 )
 ```
 
-Packaging compares the manifest with actual file contents, sizes, Git configuration, and permissions.
-Deliver the archive together with its `.sha256` file. The hash file records only the archive filename,
-so recipients can place both files in the same directory and compare them using the installation guide's command.
+The packager checks the file list, sizes and hashes recorded in the manifest, and the empty Git
+repository configuration. Review read, write, and execute permissions before distribution because
+the archive preserves them from the candidate.
+Deliver both files only when the block exits with code 0 and the checksum check prints `OK`.
+The checksum file uses the archive’s filename, so recipients can verify it from the folder containing
+both files as described in the installation guide.
+
 The distributor downloads the published source or archive again and verifies the actual small installation path.
 
 Candidate copies and archives can be regenerated when needed.

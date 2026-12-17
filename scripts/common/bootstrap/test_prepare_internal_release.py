@@ -1623,8 +1623,17 @@ for call in (lambda: qualify_producer_chunks(chunks, "RAN1", "38.211", "Rel19", 
                 self.assertEqual(selection['wgs'], ['RAN1'])
                 self.assertEqual(selection['selection']['data_kinds'], [kind])
                 if kind == 'TS':
-                    self.assertEqual(selection['selection']['documents'],
-                                     [{'wg': 'RAN1', 'kind': 'TS', 'spec': '38.214', 'release': 18}])
+                    self.assertEqual(selection['selection']['specs'], {'RAN1': ['38.214']})
+                    self.assertEqual(selection['selection']['releases'], [18])
+                    # 같은 규격도 --document와 --spec은 서로 다른 저장 범위를 만든다.
+                    for directory in ('docs/common/process', 'docs/en/common/process'):
+                        guide = (repository / directory / 'internal_install_guide.md').read_text()
+                        example, = [block for block in readme_shell_blocks(guide)
+                                    if block.startswith('SCOPE_ARGS=(') and '38.214' in block
+                                    and '--preview' in block and 'RAN3' not in block]
+                        flags = shlex.split(example.split('(', 1)[1].split(')', 1)[0])
+                        args = preview_install.parser().parse_args(['--profile', 'cpu', *flags])
+                        self.assertEqual(selection, preview_install.scope_preview(args, root=self.root))
                     self.assertEqual(selection['counts']['spec_release_pairs'], 1)
                     self.assertEqual(selection['counts']['meeting_folders'], 0)
                 else:

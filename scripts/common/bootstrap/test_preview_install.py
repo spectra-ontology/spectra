@@ -146,8 +146,12 @@ class PreviewInstallTests(unittest.TestCase):
         self.assertIn('--preview', words)
         corrected = preview.scope_preview(self.args([word for word in words[3:] if word != '--preview']), root=self.root)
         self.assertEqual(corrected['mode'], 'bounded')
-        self.assertEqual(corrected['selection']['documents'],
+        guide = [*prefix, '--data-kind', 'TS', '--spec', 'RAN1:38.214', '--release', '18']
+        self.assertEqual(corrected, preview.scope_preview(self.args(guide), root=self.root))
+        exact = preview.scope_preview(self.args([*prefix, '--document', 'RAN1:TS:38.214:18']), root=self.root)
+        self.assertEqual(exact['selection']['documents'],
                          [{'wg': 'RAN1', 'kind': 'TS', 'spec': '38.214', 'release': 18}])
+        self.assertNotEqual(exact['namespace'], corrected['namespace'])
         self.assertEqual(corrected['counts']['spec_release_pairs'], 1)
         self.assertEqual({path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}, before)
         self.assertFalse(self.scope.exists())

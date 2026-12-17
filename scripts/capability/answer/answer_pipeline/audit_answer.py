@@ -33,7 +33,7 @@ LLM 호출: 없음. 필요한 grounding 대조는 Qdrant REST를 사용한다.
 
 from __future__ import annotations
 
-__version__ = "4.2.0"
+__version__ = "4.2.1"
 
 import argparse
 import datetime
@@ -6637,46 +6637,25 @@ def _declared_answer_hash(retrieval_log) -> tuple:
     return prov.get("answer_sha256"), prov
 
 
-def _has_regeneration_record(retrieval_log, prov: dict) -> bool:
-    """provenance 또는 최상위 항목에 비어 있지 않은 재생성 기록이 있는지 반환한다.
+def _latest_regeneration(retrieval_log: dict, prov: dict) -> tuple[dict | None, str | None]:
+    """기록기가 추가하는 최상위 regenerations를 우선하고 구형 키도 읽는다.
 
-    dict가 비어 있지 않거나 list에 비어 있지 않은 dict·문자열이 있으면 True다.
-    재생성 사유·재실행 probe 필드의 존재나 실제 실행은 확인하지 않는다."""
-    for holder in (prov, retrieval_log or {}):
-        if not isinstance(holder, dict):
-            continue
-        for k in _REGEN_RECORD_KEYS:
-            v = holder.get(k)
-            if isinstance(v, list) and any(isinstance(e, (dict, str)) and e for e in v):
-                return True
-            if isinstance(v, dict) and v:
-                return True
-    return False
-
-
-_REGEN_POST_HASH_KEYS = ("answer_sha256_after", "answer_sha256")
-
-
-def _regen_declared_hashes(retrieval_log, prov: dict) -> set:
-    """재생성 레코드에 기록된 재생성 후 답변 해시 집합을 반환한다.
-
-    provenance와 최상위 재생성 레코드에서 _REGEN_POST_HASH_KEYS 값을 수집한다.
-    공백을 제거하고 소문자로 통일하며, 값이 없으면 빈 집합을 반환한다."""
-    out = set()
-    for holder in (prov, retrieval_log or {}):
-        if not isinstance(holder, dict):
-            continue
-        for k in _REGEN_RECORD_KEYS:
-            v = holder.get(k)
-            recs = v if isinstance(v, list) else ([v] if isinstance(v, dict) else [])
-            for rec in recs:
-                if not isinstance(rec, dict):
-                    continue
-                for hk in _REGEN_POST_HASH_KEYS:
-                    h = rec.get(hk)
-                    if isinstance(h, str) and h.strip():
-                        out.add(h.strip().lower())
-    return out
+    재생성 기록과 해시는 한 항목에서 가져온다. 마지막 기록에 해시가 없을 때도
+    이전 세대의 해시로 현재 답변을 승인하지 않는다."""
+    for holder in (retrieval_log, prov):
+        for key in _REGEN_RECORD_KEYS:
+            history = holder.get(key)
+            if isinstance(history, list) and any(isinstance(e, (dict, str)) and e for e in history):
+                event = history[-1]
+            elif isinstance(history, dict) and history:
+                event = history
+            else:
+                continue
+            if not isinstance(event, dict):
+                return {}, None
+            digest = event.get("answer_sha256_after", event.get("answer_sha256"))
+            return event, digest.strip().lower() if isinstance(digest, str) else None
+    return None, None
 
 
 def check_answer_hand_patch(answer_path, retrieval_log: dict | None = None) -> dict:
@@ -6684,7 +6663,7 @@ def check_answer_hand_patch(answer_path, retrieval_log: dict | None = None) -> d
 
     Validate any registered evidence workflow first, then compare the file hash with
     provenance.answer_sha256. A match passes. On mismatch, a regeneration record
-    passes only when a recorded post-regeneration hash matches the file. Missing
+    passes only when the latest post-regeneration hash matches the file. Missing
     declared hashes or an unreadable answer produce unknown; unknown results are
     excluded from pass/fail counts. Other mismatches produce a blocking violation.
     """
@@ -6713,11 +6692,9 @@ def check_answer_hand_patch(answer_path, retrieval_log: dict | None = None) -> d
     if declared == actual:
         return _gate_fire(RULE, [])
 
-    if _has_regeneration_record(retrieval_log, prov):
-        # 현재 파일 해시가 재생성 후 해시와 일치할 때만 정당한 재생성으로 인정한다.
-        # 재생성 레코드의 존재만 확인하면 이후의 기록 없는 변경도 통과할 수 있다.
-        after = _regen_declared_hashes(retrieval_log, prov)
-        if actual in after:
+    event, after = _latest_regeneration(retrieval_log, prov)
+    if event is not None:
+        if actual == after:
             out = _gate_fire(RULE, [])
             out["note"] = (f"해시 불일치(log {declared[:16]}… vs 파일 {actual[:16]}…)이나 재생성 "
                            "레코드가 선언한 재생성 후 해시와 파일이 일치해 손보수로 보지 않음 — "
@@ -6730,7 +6707,7 @@ def check_answer_hand_patch(answer_path, retrieval_log: dict | None = None) -> d
                                 "재생성 때문인지 손보수 때문인지 가릴 근거가 없다.")}
         return _gate_fire(RULE, [
             f"R50: 현재 답변의 해시가 재생성 이후 기록한 해시와 다르다 — 기록한 해시 "
-            f"{sorted(after)[0][:16]}… 와 실제 파일 {actual[:16]}… 이 불일치한다. 최종 답변을 수정하려면 "
+            f"{after[:16]}… 와 실제 파일 {actual[:16]}… 이 불일치한다. 최종 답변을 수정하려면 "
             "§0.11에 따라 다시 재생성하고 새 해시를 기록한다."])
 
     return _gate_fire(RULE, [

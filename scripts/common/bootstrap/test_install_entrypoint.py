@@ -723,6 +723,8 @@ class InstallEntryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         scope = next(x for x in self.events() if x['event'] == 'scope')
         self.assertEqual(scope['argv'], ['--build-mode', 'full', '--scope', 'RAN1', '--scope', 'RAN2'])
+        preflight = next(x for x in self.events() if x['event'] == 'scope-check')
+        self.assertEqual(preflight['argv'], ['--check-scope', '--retry-step', 'p0.meetings.download@RAN1'])
         self.assertEqual(self.events()[-1]['argv'], ['--execute', '--retry-step', 'p0.meetings.download@RAN1'])
 
     def test_restart_preserves_password_and_reuses_environment(self):

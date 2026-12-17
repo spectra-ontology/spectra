@@ -677,7 +677,7 @@ Run the following audit commands after the artifacts exist.
 ```bash
 A=scripts/capability/answer/answer_pipeline/audit_answer.py
 C=docs/capability/answer/cases/first_question
-"$PY" -B "$A" --answer "$C/01_spectra_answer.md" --strict
+"$PY" -B "$A" --answer "$C/01_spectra_answer.md" --strict --verbose
 "$PY" -B "$A" --answer "$C/01_spectra_answer_audit_trail.md" --strict
 "$PY" -B "$A" --doctrine-scan
 "$PY" -B "$A" --code-neutrality
@@ -689,7 +689,8 @@ step to fix the cause and regenerate. Keep the checks and their criteria in
 place.
 
 Inspect `n/a` (not applicable), advisory, and indeterminate audit results as
-well. With `--strict`, the blocking layer determines the command's exit code.
+well. With `--strict`, blocking checks determine the exit code. A draft may have no final hash,
+so `HAND-PATCH` (R50) can be `unknown` even when the command exits 0.
 Check whether claims are valid in meaning through source comparison and
 independent review.
 
@@ -697,7 +698,8 @@ independent review.
 `domain_synonyms.json` is missing or no feature matches the question. For questions that need
 TS 38.331 or ASN.1, document missing evidence alongside any advisories for Rules 16, 19, and 20.
 `probe_entity_partitions.py` checks exact matches on `tdocNumber`, `crNumber`, `specNumber`, and
-`sectionId` in the selected WG. If no record matches, check the loaded scope and identifier,
+`sectionId` in the selected WG. For a spec or CR number, supply the WG explicitly, as in
+`--wg 1 --id 38.214`. If no record matches, check the loaded scope and identifier,
 then name the spec and release to consult next.
 
 Record final completion only when all four conditions hold.
@@ -711,8 +713,8 @@ Record final completion only when all four conditions hold.
 4. The policy's `board_write_retrieval_log.py --seal-answer` recorded the final
    text hash, and the post-hash audit has been verified.
 
-The final hash is the SHA-256 of the final answer file. Record it after
-retrieval, writing, and independent review, then rerun the audit.
+If `HAND-PATCH` is `unknown` in the final audit, inspect the answer file and
+`provenance.answer_sha256`, then rerun the audit.
 `generate_answer.py` helps verify retrieval context and evidence. The approved
 agent writes the final prose. Follow the
 [spectra-answer procedure](../../reference/skills/spectra-answer/SKILL.md)

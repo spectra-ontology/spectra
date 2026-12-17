@@ -1077,7 +1077,7 @@ actually selected, downloaded, and indexed.
 
 | If you need… | Start with… |
 |---|---|
-| A specification or technical report | A TS or TR and one release per document. Selected TS and TR can be combined. |
+| A specification or technical report | One release per TS or TR. Use `--document` to combine specific documents and releases. |
 | Contributions presented at a meeting | One exact TDoc meeting folder. A single folder can contain thousands of documents. |
 | Meeting decisions | The final meeting report and its official listing, rather than all contribution files. |
 | Change requests | A CR pack filtered by working group and release. |
@@ -1088,7 +1088,7 @@ This preview selects just **RAN1 TS 38.214 Release 18**.
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
   --preview --profile cpu --build-mode bounded --scope RAN1 \
-  --document RAN1:TS:38.214:18 \
+  --data-kind TS --spec RAN1:38.214 --release 18 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
@@ -1316,7 +1316,7 @@ Release 18 한 규격을 선택하는 예시입니다.
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \\
   --preview --profile cpu --build-mode bounded --scope RAN1 \\
-  --document RAN1:TS:38.214:18 \\
+  --data-kind TS --spec RAN1:38.214 --release 18 \\
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
@@ -1341,7 +1341,7 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \\
 각 경로에 `--build-mode bounded`를 함께 지정합니다. **TS/TR은 함께 선택할 수 있으며,
 TDoc·회의록·CR·이메일은 자료 종류별로 별도 실행과 빈 DB 환경에서 구축합니다.** 선택 자료가
 참조하는 다른 문서·메일은 다음 수집 범위로 직접 정합니다.
-TS/TR은 WG·자료 종류·규격마다 Release 한 개를 선택합니다.
+TS/TR은 WG·자료 종류·규격마다 Release 한 개를 선택합니다. 여러 규격과 판본을 조합하려면 `--document`를 사용합니다.
 회의 번호 범위에는 같은 번호의 bis·전자회의도 포함하므로 `-e`·`_e`·bis가 붙은 실제 폴더를 확인합니다.
 **TDoc 업무 구축은 회의 폴더 단위이며 한 회의에도 수천 건이 있을 수 있습니다.** smoke의
 기고문 한 건 검증과 구분하고, 결정만 필요하면 최종 회의록 경로를 검토합니다.

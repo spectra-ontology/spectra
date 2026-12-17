@@ -434,11 +434,15 @@ Windows·WSL의 메모리 사용량을 확인합니다. 이후 허용된 자원 
 `doctor`는 `scope.json`에서 전체 구축을 명시적으로 선택한 경우에만 과거 전체 구축 크기를
 디스크 부족 판정에 사용합니다. 범위 미선택·부분 범위는 가용 공간과 전체 구축 참고량을
 WARN으로 표시합니다. 설치기에서 Python·패키지를 준비하고 그 가상환경 Python의 절대 경로를
-`PY`로 지정한 뒤, 소량 검증용 수동 환경 점검에는 다음 명령을 사용합니다.
+`PY`로 지정합니다. 고정 모델을 받기 전에는 다음 명령으로 소량 검증 환경을 점검합니다.
 
 ```bash
-"$PY" -B scripts/common/bootstrap/doctor.py --no-network --smoke
+"$PY" -B scripts/common/bootstrap/doctor.py --no-network --smoke --plan
 ```
+
+`--no-network`는 외부 접속 검사를 생략합니다. `--plan`은 캐시에 없는 고정 모델을 `WARN`으로
+표시합니다. 모델을 받은 뒤에는 위 명령에서 `--plan`만 빼고 다시 점검합니다. 이때 모델이 없으면
+`FAIL`입니다. 두 명령 모두 모델을 내려받지 않습니다.
 
 `--smoke`는 전체 구축 참고량 대신 현재 가용 공간을 표시하며, 기존의 전체 scope가 있어도
 소량 검증 기준으로 안내합니다. 소량 검증의 최대 사용량은 별도 측정 대상이므로 디스크 항목은
@@ -1141,12 +1145,13 @@ RESOURCE_ARGS=(--min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5)
 | 종료 코드와 실행 범위 | 종료 코드 `0`, `execute: false`, `writes: 0`, `network: 0`인지 확인 |
 | 설치 프로필 | `profile`이 선택한 `cpu` 또는 `gpu`와 일치 |
 | 제한 업무 구축 | `selection.mode`가 `bounded`이고 `selection.selection`의 자료·규격·Release가 선택과 일치 |
-| 회의와 건수 | `selection.meetings`의 실제 폴더와 `selection.counts` 대조. 규격 한 개는 `spec_release_pairs: 1`, 메일 한 개는 `email_messages: 1` |
+| 회의와 건수 | `selection.meetings.<WG>.folders`와 `selection.counts` 대조. 규격 한 개는 `spec_release_pairs: 1`, 메일 한 개는 `email_messages: 1` |
 | 고정 소량 검증 | `selection.mode: smoke` 확인. 이 경로는 업무용 규격·회의 선택과 별도 |
 | 자원 상태 | `disk`·`memory_reserve_state`·`maximum_growth`와 `next` 확인. 종료 코드가 `0`이 아니거나 자원 차단이면 원인을 해결하고 같은 미리보기로 다시 확인 |
 
-`unknown`은 다운로드 크기·최대 사용량 등의 미측정 상태입니다. 종료 코드 0인 결과에도
-나올 수 있으며, 필요한 총용량이 확보되었다는 뜻은 아닙니다. 선택 범위와 자원 기준을 확인한 뒤
+`estimate`의 미측정 수치는 `null`입니다. `--max-new-gb`를 지정하고 사용 증가량을 계산할
+기준값이 아직 없으면 `maximum_growth.state`는 `unknown`입니다. 종료 코드 0이어도 필요한
+총용량은 별도로 확인합니다. 선택 범위와 자원 기준을 확인한 뒤
 같은 옵션에서 `--preview`를 빼고 `--plan`으로 준비합니다. 입력 오류가 나면 10절의 해당 행을
 따르며, 필수 옵션을 삭제하거나 `full`로 바꿔 통과시키지 않습니다.
 
@@ -1185,7 +1190,7 @@ SCOPE_ARGS=(--build-mode bounded --scope RAN1 --data-kind tdoc --min-company-tdo
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --preview
 ```
 
-RAN2~5도 같은 문법을 사용합니다. 실제 폴더는 아래의 `--list-meetings`로 확인하며,
+RAN2~5도 같은 문법을 사용합니다. 실제 폴더명은 [배포본의 회의 목록](#meeting-folders)에서 확인하고,
 필요한 경우 `--exclude-meeting WG:폴더`를 함께 사용합니다. **번호 양 끝이 없는 WG만 지정하거나
 회의 선택을 생략하면 제한 TDoc 구축을 시작하지 않습니다.** 미리보기에서 선택된 폴더를 확인한 뒤
 같은 배열로 6절의 `--plan`과 7절의 실행을 진행합니다. 한 회의에도 많은 기고문이 있으므로
@@ -1196,18 +1201,19 @@ RAN2~5도 같은 문법을 사용합니다. 실제 폴더는 아래의 `--list-m
 폴더 하나를 `--meeting`으로 고릅니다. 취소된 회의처럼 처리 대상이 아닌 폴더가 포함되면
 `--exclude-meeting`으로 제외한 뒤 실제 선택 목록을 다시 확인합니다.
 
-개인 PC에서 첫 회의를 구축할 때는 6절까지 환경을 준비한 뒤, 다운로드 목록까지만
-생성해 실제 대상 건수를 먼저 확인하는 것을 권장합니다. 아래 명령은 설치기의 프로필·자원
-한도와 준비 절차를 그대로 사용합니다. 패키지·고정 모델 준비와 환경 점검을 먼저 수행하고,
-선택 회의의 원문을 받기 전에 멈춥니다. 제한 TDoc 경로에서 사용합니다.
+개인 PC에서 처음 TDoc을 구축할 때는 6절의 일반 계획 명령 대신 아래 명령을 사용하세요.
+계획을 검토한 뒤 출력된 `다음 설치 명령`을 실행하면 모델을 준비하고 환경을 점검한 다음,
+선택한 회의의 다운로드 목록을 만들고 멈춥니다. 이때는 기고문 원문을 받지 않습니다.
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" \
-  "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --until bounded.meetings.urls
+  "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --until bounded.meetings.urls --plan
 ```
 
-대상 목록과 자원 한도를 확인한 뒤 위 명령에서 `--until bounded.meetings.urls`만 빼고
-같은 프로필·범위·자원 한도로 실행을 이어갑니다. 이 경로의 다운로드는 한 파일씩 처리합니다.
+목록 생성이 중단되면 [8절 재시도 예시](#retry-work-build)처럼 `--until bounded.meetings.urls`를
+유지합니다. 목록 생성이 끝나면 대상 건수와 자원 한도를 확인합니다. 원문을 받기로 정한 뒤에만
+출력된 실행 명령에서 `--until bounded.meetings.urls`를 빼고 같은 프로필·범위·자원 한도로 이어갑니다.
+다운로드는 한 파일씩 처리합니다.
 범위를 다시 줄여야 하면 실행을 멈추고 새 작업 사본에서 계획하며,
 이미 시작한 `scope.json`이나 `state.json`을 수정해 범위를 바꾸지 않습니다.
 
@@ -1267,7 +1273,8 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" 
 동일한 WG·자료 종류·규격을 서로 다른 Release로 중복 선택하지 않습니다. 회의 번호나 폴더로
 TS/TR 범위를 정하지 않으며, 회의 TDoc는 앞 절의 별도 실행으로 선택합니다.
 
-미리보기에서 자료별 조합을 확인한 뒤 6절의 `--plan`과 7절의 실제 실행을 같은 선택으로 진행합니다.
+미리보기부터 6절의 `--plan`과 7절의 실제 실행까지 같은 선택 옵션을 유지합니다. 같은 규격과 판본도
+`--document`와 `--spec`으로 각각 지정하면 서로 다른 구축 범위로 저장됩니다.
 요청한 판본의 제공 여부는 공식 archive 조회·다운로드 단계에서 확인합니다. Release 안에서는
 공식 목록의 최신 판본을 선택하고 원문·본문 SHA를 기록합니다. 선택한 원문만 수집하여 파싱·참조
 허브·SHACL·KG·VDB·원문 연결과 범위별 검색 검사를 수행하며, 전체 WG의 기존 CQ 완료와 구분합니다.
@@ -1358,10 +1365,10 @@ CR·회의록·이메일의 추가 자료는 새 소스·데이터와 독립 DB 
 
 `--preview`는 Python 표준 라이브러리만 사용하며 설치·파일 쓰기·네트워크 호출을 수행하지
 않습니다. 선택 조건과 현재 읽을 수 있는 자원을 표시합니다. `--plan`은 환경을 설치한 뒤 실제
-단계 계획을 확인하는 별도 명령입니다. 총 최대 사용량이 미측정이면 `unknown`으로 표시합니다.
-미리보기의 WG 수·회의 폴더 수·명시한 규격과 Release 조합 수는 로컬 목록과 선택값에서 계산합니다.
-원격 파일 수·다운로드 바이트·최대 디스크 사용량·처리시간은 사전 실측과 구분하며, 미측정 값은
-`unknown`입니다. 로컬 회의 폴더 수를 실제 다운로드 파일 수나 용량으로 해석하지 않습니다.
+단계 계획을 확인하는 별도 명령입니다. 미리보기의 WG 수·회의 폴더 수·규격과 Release 조합 수는
+로컬 목록과 선택값에서 계산합니다. 원격 파일 수(`source_file_count`), 다운로드 바이트
+(`source_download_bytes`), 최대 디스크 사용량(`total_peak_bytes`), 처리 시간(`processing_seconds`)은
+미리보기에서 측정하지 않으므로 `estimate`에 `null`로 표시합니다.
 
 공통 준비에서 정한 `--min-free-gb`는 확인한 각 파일시스템에 남길 디스크 여유,
 `--max-new-gb`는 실행 시작 이후 확인한 파일시스템들의 사용 증가량 합계,
@@ -1385,15 +1392,13 @@ CPU 프로필의 연산 스레드는 사용자가 지정하지 않으면 2개입
 준비 중 새 파일시스템의 Docker 저장소가 확인되면 기존 기준값을 보존한 채 그 저장소의 기준을
 추가합니다. 다음 단계와 재개에서도 저장된 기준 전체로 사용 증가량을 계산합니다.
 부족해지면 현재 작업을 중단하고 검증된 다운로드 구간과 단계 산출물을 보존합니다. 업무용 단계의
-부분 산출을 확인한 뒤 8절의 `--retry-step 단계@WG`로 재개하며, 기준·상태 파일을 지워 우회하지
-않습니다. 외부 서비스나 다른 프로세스는 자동으로 정지하지 않습니다.
+부분 산출과 상태를 확인한 뒤 [8절](#retry-work-build)에 따라 재개합니다. 기준·상태 파일은 보존합니다.
+외부 서비스나 다른 프로세스는 자동으로 정지하지 않습니다.
 
 소량 검증 뒤 추가 업무 구축을 선택했다면 **업무용으로 새로 받은 소스의 저장소 루트**로
-이동합니다. 연습용 하위 셸을 열었다면 먼저 `exit`로 종료합니다. 아래 Bash 배열은 설치 전에 고를 수 있습니다. Python으로
-폴더 목록을 조회하거나 범위를 저장하는 명령은 6절의 `--plan`으로 그 소스의 venv를 준비한 뒤
-실행합니다. 전체 구축을 명시적으로 선택한 경우에는 WG·회의 번호 구간과 `--build-mode full`로
-plan을 준비하고, 조회한 정확한 폴더 조건으로 plan을 다시 확인할 수 있습니다. 실제 구축을
-시작하기 전에 추가 수집량·선행 조건·자원 한도를 검토하고 범위를 확정합니다.
+이동합니다. 연습용 하위 셸을 열었다면 먼저 `exit`로 종료합니다. 설치 전에는 배포본의
+회의 목록과 `--preview`로 폴더를 고르고, 6절의 `--plan`으로 선택 범위를 저장합니다.
+실제 구축 전에 추가 수집량·선행 조건·자원 한도를 검토하고 범위를 확정합니다.
 
 #### 지원 경로와 선행 입력
 
@@ -1479,15 +1484,16 @@ SCOPE_ARGS=(--build-mode full --scope RAN2 --min-company-tdocs 1)
 | `RAN1:115` | 115와 목록에 있는 같은 번호의 bis 회의 |
 | `TSG_RAN` | plenary 전체; 번호로 제한하지 않음 |
 
+<a id="meeting-folders"></a>
+
 #### 본회의·bis·전자회의 폴더를 정확히 선택
 
-`--scope`는 WG마다 한 번씩 사용합니다. `RAN1:115`는 115와 같은 번호의 bis 목록을 함께
-선택합니다. 본회의·bis·전자회의를 구분하거나 떨어진 회의만 고르려면 기준 목록에서 정확한
-폴더 이름을 확인한 뒤 아래 조건을 사용하세요. 목록 조회는 파일을 만들지 않습니다.
+`--scope`는 WG마다 한 번씩 사용합니다. `RAN1:115`는 115와 같은 번호의 bis 회의를 함께
+선택합니다. 본회의·bis·전자회의를 구분하거나 떨어진 회의만 고르려면 설치 전에 배포본의
+목록에서 정확한 폴더명을 확인하세요. 다른 WG는 파일명의 `ran1`을 `ran2`~`ran5`로 바꿉니다.
 
 ```bash
-PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python" # GPU 프로필은 scripts/common/bootstrap/.venv/bin/python
-"$PY" -B scripts/common/bootstrap/prepare_scope.py --list-meetings RAN1
+cat scripts/common/bootstrap/seeds/meeting_list_ran1.txt
 ```
 
 공식 폴더명, 원래 표기를 보존한 회의 ID, 정규화한 회의 ID를 구분합니다.
@@ -1503,10 +1509,10 @@ PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python" # GPU 프로필은 scrip
 | `TSGR5_86_Electronic` | `RAN5#86-e` | `RAN5#86` |
 | `TSGR5__107_Malta` | `RAN5#107` | `RAN5#107` |
 
-실제 폴더는 `--list-meetings` 출력에서 선택합니다. `b`·`bis`는 같은 번호의 본회의와
-구분하며 둘을 임의로 치환하지 않습니다. full 경로의 기존 자료에서 여러 폴더가 같은
-정규화 ID를 가리키면 각 폴더의 자료를 보존하고, 원문·파싱·KG·VDB를 대조할 때 정규화 규칙을
-적용합니다. 제한 TDoc 구축과 회의 추가에서는 같은 정규화 ID의 폴더를 함께 선택하면
+`b`·`bis`는 같은 번호의 본회의와 구분하고 목록의 표기를 그대로 사용합니다.
+full 경로의 기존 자료에서 여러 폴더가 같은 정규화 ID를 가리키면 각 폴더의 자료를 보존하고
+원문·파싱·KG·VDB를 대조할 때 정규화 규칙을 적용합니다.
+제한 TDoc 구축과 회의 추가에서는 같은 정규화 ID의 폴더를 함께 선택하면
 거절하므로, `--meeting`이나 `--exclude-meeting`으로 실제 사용할 폴더 하나를 선택하세요.
 구현과 추가 예시는
 [회의 ID 정규화 기준](../../tsg/build/standards/meeting_id_normalization.md#3-정규화-규칙)을 따릅니다.
@@ -1515,16 +1521,22 @@ PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python" # GPU 프로필은 scrip
 |---|---|
 | `--meeting WG:폴더` | 명시한 폴더만 포함. 같은 WG에 여러 번 주면 그 폴더들을 함께 선택 |
 | `--exclude-meeting WG:폴더` | 해당 폴더 제외. 여러 번 지정 가능 |
-| `--show --details` | 저장된 범위와 실제 선택한 폴더 전체를 읽기 전용으로 확인 |
 
 폴더 조건은 `--scope`의 WG·숫자 구간 안에서 적용합니다. 목록에 없는 이름, 구간 밖 조건,
-같은 폴더의 포함·제외 중복은 입력 오류로 종료합니다. 예를 들어 아래 배열은 RAN1의 #114 본회의와
-#116 본회의만 선택합니다. **부분 수집·파싱용 범위**이며, 전체 구축의 원래 CQ에 필요한 회의는
+같은 폴더의 포함·제외 중복은 입력 오류로 종료합니다. 아래 예시는 RAN1의 #114·#116 본회의만
+선택한 범위를 미리 봅니다. **부분 수집·파싱용 범위**이며, 전체 구축의 원래 CQ에 필요한 회의는
 뒤의 사전검사에서 별도로 확인합니다.
 
 ```bash
 SCOPE_ARGS=(--build-mode full --scope RAN1 --meeting RAN1:TSGR1_114 --meeting RAN1:TSGR1_116)
-"$PY" -B scripts/common/bootstrap/prepare_scope.py "${SCOPE_ARGS[@]}"
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --preview
+```
+
+6절에서 업무용 사본의 `--plan`을 마치고 프로필에 맞춰 `PY`를 지정한 뒤에는 아래 명령으로
+RAN1 전체 목록과 저장된 범위의 선택 폴더를 차례로 조회할 수 있습니다. 두 명령 모두 읽기 전용입니다.
+
+```bash
+"$PY" -B scripts/common/bootstrap/prepare_scope.py --list-meetings RAN1
 "$PY" -B scripts/common/bootstrap/prepare_scope.py --show --details
 ```
 
@@ -1543,7 +1555,7 @@ SCOPE_ARGS=(--build-mode full --scope RAN1 --meeting RAN1:TSGR1_114 --meeting RA
 full 경로의 회의 범위는 추적된 수집 목록 안에서 선택합니다. 현재 목록은 RAN1 84~123, RAN2 93~132,
 RAN3 91~130, RAN4 78~117, RAN5 76~110입니다. 이 목록은 배포본에서 사용하는 기준 입력이며 원격의 최신
 모든 회의를 자동 포함한다는 뜻은 아닙니다. 기준 밖 끝점을 주면 경고하고 목록 안에 존재하는
-회의만 선택하므로 아래 `--show`로 실제 선택 목록을 확인합니다.
+회의만 선택하므로 6절 준비 후 `--show --details`로 실제 선택 목록을 확인합니다.
 
 | 자료·산출물 | 회의 범위의 적용 |
 |---|---|
@@ -1570,16 +1582,23 @@ RAN3 91~130, RAN4 78~117, RAN5 76~110입니다. 이 목록은 배포본에서 �
 거절됩니다. `--plan`은 누락을 표시하고, 실제 설치는 준비된 범위를 모델·원문 수신 전에 검사합니다.
 범위 포함은 사전 조건이며 원문·정확한 회의 표면형과 CQ 결과는 각 원래 gate가 확인합니다.
 
-다음은 **차단 동작을 확인하는 계획 예시**입니다. 저장소 루트와 앞 절의 CA·프록시 설정을
-사용합니다. 설치 준비는 venv·패키지·`.env`·선택 목록을 만들지만 원문·KG·VDB 구축을 시작하지
-않습니다.
+다음은 **차단 동작을 확인하는 계획 예시**입니다. 저장소 루트에서 앞 절의 CA·프록시와
+[공통 준비](#bounded-examples)의 `PROFILE_ARGS`·`RESOURCE_ARGS`를 설정합니다. 설치 준비는
+venv·패키지·`.env`·선택 목록을 만듭니다. 하위 셸을 닫으면 기존 셸의 변수는 그대로 유지되지만,
+`--plan`이 저장한 예시 범위는 `scope.json`에 남습니다. 원문·KG·VDB 구축은 진행하지 않습니다.
 
 ```bash
-SCOPE_ARGS=(--build-mode full --scope RAN1:100-120)
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu "${SCOPE_ARGS[@]}" --plan
-PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python"
-"$PY" -B scripts/common/bootstrap/prepare_scope.py --show
-"$PY" -B scripts/common/bootstrap/run_bootstrap.py --check-scope
+(
+  case "${PROFILE_ARGS[*]}" in
+    '--profile cpu') PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python" ;;
+    '--profile gpu') PY="$PWD/scripts/common/bootstrap/.venv/bin/python" ;;
+    *) printf '%s\n' '5.2절에서 선택한 PROFILE_ARGS를 먼저 설정하세요.' >&2; exit 2 ;;
+  esac
+  SCOPE_ARGS=(--build-mode full --scope RAN1:100-120)
+  PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --plan || exit 1
+  "$PY" -B scripts/common/bootstrap/prepare_scope.py --show || exit 1
+  "$PY" -B scripts/common/bootstrap/run_bootstrap.py --check-scope
+)
 ```
 
 이 예시의 마지막 명령은 #121 누락을 알리고 종료 코드 2로 끝나는 것이 정상입니다.
@@ -1644,6 +1663,7 @@ EMAIL_E0=scripts/tsg/RAN/email/common/phase-0
 
 **준비:** 저장소 루트에서 앞 절의 CA·프록시와 5.2절의 `PROFILE_ARGS`·`SCOPE_ARGS`·
 `RESOURCE_ARGS`를 같은 Bash 세션에 준비하세요. 미리보기에서 확인한 값을 그대로 사용합니다.
+첫 TDoc 구축은 [목록까지만 진행하는 계획](#bounded-tdocs)을 사용합니다. 그 외에는 아래 명령으로 준비합니다.
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --plan
@@ -1721,7 +1741,8 @@ Git HEAD를 확인하므로 아직 커밋이 없는 설치용 압축본에는 �
 
 **준비:** 계획에서 고른 범위·자료 유형별 수집량·필수 회의·자원 한도를 확인하세요.
 5.3절의 개인 검토 입력이 필요한 경로라면 그 준비를 마친 다음 실행합니다.
-에이전트가 아래 구축 명령을 실행하고 진행 요약을 확인합니다. 오래 걸리는 실행은 프로세스를
+에이전트는 계획에 출력된 명령을 실행합니다. 첫 TDoc 구축에서는 `--until bounded.meetings.urls`를
+유지하고, 목록을 검토한 뒤 아래 명령으로 원문 수신을 시작합니다. 오래 걸리는 실행은 프로세스를
 유지할 수 있는 명령 도구나 일반 터미널의 Bash를 사용합니다. 실행 도구가 장시간 작업을 유지하지
 못하는 환경에서는 사용자에게 같은 명령의 터미널 실행을 요청합니다.
 
@@ -1783,28 +1804,56 @@ RAN1~5의 Phase-7 TS 임베딩 진행 출력은 모델 초기화·계산·휴식
 
 먼저 같은 저장소 루트로 돌아와 이전과 같은 환경 설정과 Python을 준비하세요.
 `PROFILE_ARGS`·`RESOURCE_ARGS`에도 최초 실행의 프로필과 자원 한도를 그대로 지정합니다.
-새 터미널에서 `SCOPE_ARGS`가 사라졌다면 `--scope`를 생략해 저장된 범위를 유지할 수 있습니다.
-기존 실행에 새 예시의 `--build-mode full`을 덧붙이지 않습니다. 모드 필드가 없는 이전 전체 구축도
+아래 재개 명령은 `SCOPE_ARGS`를 생략해 저장된 범위를 사용합니다. 모드 필드가 없는 이전 전체 구축도
 저장된 계약 그대로 재개하며, 다른 규격·회의·한도를 적용하려면 기존 실행과 구분해 계획을 검토합니다.
 정상 실패와 강제 중단은 저장된 상태가 다를 수 있으므로 아래에서 해당 경우를 고릅니다.
 checkpoint는 재개를 위해 저장한 파일·DB 상태의 확인 기록입니다.
 
-### 정상 실패: 기록을 읽고 지정한 단계만 재시도
+<a id="retry-work-build"></a>
+
+### 실패한 단계와 멈출 지점을 확인한다
+
+6절에서 설정한 `PY`로 저장된 상태를 확인합니다. `running`은 마지막 기록입니다. 기존 프로세스가
+종료됐는지 먼저 확인합니다.
 
 ```bash
-PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python" # GPU 프로필은 scripts/common/bootstrap/.venv/bin/python
 "$PY" -B scripts/common/bootstrap/run_bootstrap.py --status
-# 아래 이름은 예시다. 자신의 실패 로그에 표시된 단계@WG를 사용한다.
+```
+
+설치 준비 중 멈춰 `running`·`failed` 단계가 없으면 원인을 해결한 뒤 원래 명령을 다시 실행합니다.
+단계가 남았다면 요약의 실제 `단계@WG`와 해당 로그에서 원인을 확인합니다. HTTP 403은 접근 거절,
+429는 요청량 제한입니다. 5xx·타임아웃은 서버 응답과 통신 상태를 확인합니다. 원인을 해결하고 부분 산출과
+checkpoint를 대조한 뒤 현재 범위의 `running`·`failed` 단계에만 `--retry-step`을 지정합니다.
+완료 단계는 코드·scope·초기 입력·파일 SHA·DB checkpoint를 대조한 뒤 건너뜁니다.
+
+**부분 실행을 재시도할 때** 처음 실행한 작업 폴더와 코드 버전을 그대로 사용하세요.
+코드를 업데이트하면 기존 체크포인트로 재개할 수 없습니다. 실행기는 `--status`에 표시된
+`--until`을 자동으로 적용하고 다른 값은 거절합니다. 종료 단계가 기록되지 않았다면 원래 명령의
+`--until`을 직접 지정하세요. 저장하거나 지정한 종료 단계가 없으면 재시도 성공 후 선택 범위의 끝까지 이어갑니다.
+
+`run_bootstrap.py`로 직접 범위를 좁혔다면 재시도할 때도 같은 `--wg`와 `--from` 조건을 유지하세요.
+
+예를 들어 5.2절의 RAN1 TDoc 목록 생성이 실패했다면 다음 명령으로 목록까지만 재시도합니다.
+
+```bash
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${RESOURCE_ARGS[@]}" \
+  --until bounded.meetings.urls --retry-step bounded.meetings.urls@RAN1
+```
+
+목록 생성이 끝나면 대상 건수와 자원 한도를 확인합니다. 원문 수신을 진행할 때는 두 옵션을 모두
+빼고 저장된 범위로 이어갑니다.
+
+```bash
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${RESOURCE_ARGS[@]}"
+```
+
+**종료 단계를 지정하지 않은 전체 구축**에서 `p0.meetings.download@RAN1`이 실패한 경우에는
+다음 명령으로 재시도하고 나머지 단계까지 진행합니다.
+
+```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${RESOURCE_ARGS[@]}" \
   --retry-step p0.meetings.download@RAN1
 ```
-
-요약에서 실패 유형을 확인하고 필요한 단계 로그의 오류 부분을 읽습니다. 403은 접근 거절,
-429는 요청량 제한, 5xx와 타임아웃은 서버 응답·통신 상태를 구분해 확인하며, 프록시의 일시 오류로
-단정하지 않습니다. 네트워크·CA·CLI 인증 문제를 해결한 후 같은 입력으로
-재시도합니다. 완료 단계는 코드·scope·초기 입력·파일 SHA·DB checkpoint를 대조한 뒤 건너뜁니다.
-`--retry-step`은 현재 범위의 `running`·`failed` 단계에만 사용합니다.
-정상 실패 뒤 저장된 부분 산출과 checkpoint가 일치할 때 재시도를 허용합니다.
 
 ### 강제 중단 또는 산출 변경: 자동 재개를 거절할 수 있다
 
@@ -1851,8 +1900,9 @@ TS·TR을 함께 선택한 실행은 TS 단계 뒤에 TR 단계가 이어집니�
 TS 또는 TR 한 종류를 골라 해당 `load` 단계까지 실행하는 범위를 검토합니다.
 
 각 예시의 두 명령은 계획과 CQ 범위 확인만 수행합니다. 실제 부분 실행은 설치기의 `--until`로,
-일반 재개는 8절 앞의 설치 명령으로 진행합니다. 기존 구축에서 실행기를 직접 실행하려면 준비된 모델·선행 산출물과
-원래 프로필·자원 정책의 환경변수를 먼저 확인하고 검토한 인자에 `--execute`를 추가합니다.
+재개는 [8절의 해당 명령](#retry-work-build)으로 진행합니다. 기존 구축에서 실행기를 직접 실행하려면
+준비된 모델·선행 산출물과 원래 프로필·자원 정책의 환경변수를 먼저 확인하고 검토한 인자에
+`--execute`를 추가합니다.
 이때 `--check-scope`는 함께 주지 않습니다. CQ 앞에서 끝나는 부분 범위는 이후 CQ를 통과했다는
 뜻이 아닙니다. 구축 완료를 확인할 때는 해당 범위의 모든 원래 단계와 gate를 확인합니다.
 
@@ -1985,6 +2035,7 @@ SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
   --plan --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
+  --until bounded.meetings.urls \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
@@ -2014,7 +2065,8 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
-TDoc 예시를 선택했다면 다음 명령으로 같은 회의의 구축을 시작합니다.
+TDoc 예시는 먼저 다운로드 목록에서 멈춥니다. 건수와 자원 한도를 확인한 뒤 원문을 받으려면
+아래 명령에서 `--until bounded.meetings.urls`만 빼고 다시 실행합니다.
 
 ```bash
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
@@ -2022,6 +2074,7 @@ SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
   --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
+  --until bounded.meetings.urls \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 

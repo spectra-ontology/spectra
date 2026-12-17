@@ -51,7 +51,7 @@ prepare it through that guide's build or update route and then return here.
 |---|---|---|
 | `01_spectra_answer.md` | Standards engineers | Domain explanation only, without internal system vocabulary |
 | `01_spectra_answer_audit_trail.md` | System reviewers | Operation × Layer Grid, Spec-structure axis derivation, Self-refutation log, Claim-Grounding Ledger, retrieved-text usage ledger, review rounds, and Answer provenance |
-| `retrieval_log.json` (plus the `*_bodies.jsonl` referenced by `bodies_ref`) | Audit gates | All probes and hits, ToC sweep, retrieved text, records of external lookups, and answer hash |
+| `retrieval_log.json` (plus the `*_bodies.jsonl` referenced by `full_chunk_reads.bodies_ref`) | Audit gates | All probes and hits, ToC sweep, retrieved text, records of external lookups, and answer hash |
 
 Use these exact answer and audit file names. The recording tool writes the SHA256 and run
 identifier for the text sidecar to associate it safely with the ledger.
@@ -124,7 +124,7 @@ resolve it before searching or return to the build or update route. Do not start
 
 1. **Use English for retrieval** (§0.4 item 0). The corpus is in English. For questions in
    any language, translate every string sent to retrieval into English first, including probe
-   text, section-title terms, and Cypher string conditions. Answer in the question's language.
+   text, section-title terms, and Cypher string conditions. Use the requested answer language, or the question's language if unspecified.
    See `docs/capability/answer/standards/english_canonical_retrieval.md`.
 2. Expand domain vocabulary with `retrieve.expand_query_with_synonyms(q, ran)` and
    `build_vocab_snapshot` (§0.4 item 1, Rules 21 and 22).
@@ -139,35 +139,45 @@ enumeration in `retrieval_log.json`.
 
 Follow system_prompt §0.7 step 5 and Rules 29, 30, and 33.
 
+Set `C` to the case directory for the answer, audit trail, and retrieval log.
+Set `D` to a separate directory for intermediate inputs and search results.
+
+```bash
+C=docs/capability/answer/cases/local_question
+D=logs/capability/answer/local_question
+```
+
 1. **Run the ToC sweep first** (Rule 30). Enumerate the controlling specification's section
    tree (numbers and titles) in the knowledge graph, use titles to choose candidates, and read
    every candidate's full text. Record the result in `toc_sweep`. Only conclude that a clause
    does not exist after the sweep.
 2. **Run semantic probes** (Rule 29). Use at least two differently worded probes per key
    concept, one based on the question and the other on expected specification language.
-   Use payload filters and keyword matches as secondary evidence only. Put intermediate
-   inputs and results in `logs/capability/answer/<케이스 식별자>/` (under the case ID) or the
-   session scratchpad. In these examples, `<검색작업>` is that retrieval workspace, distinct
-   from `<케이스>`, which holds the answer, audit trail, and retrieval ledger.
-   ```
+   Use payload filters and keyword matches as secondary evidence only.
+   ```bash
    "$PY" -B scripts/capability/answer/answer_pipeline/board_semantic_probe.py \
-       --probes <검색작업>/probes.json --out <검색작업>/probe_results.json
+       --probes "$D/probes.json" --out "$D/probe_results.json"
    ```
-   Probe fields: `[{"name", "collection", "query", "spec_filter"(선택), "top"(선택)}]`. The last
-   two fields are optional. Record all probes, including those with zero hits.
+   Give each probe a unique `name` within the batch and specify its `collection` and `query`.
+   Add `spec_filter`, `release_filter`, or `top` as needed. Record probes with zero hits too.
 3. **Choose partitions** (§0.0 Rule 3). TS text alone is insufficient for questions about
    reasons, design intent, limits, or agreements. Also search `ran*_cr_chunks`,
-   `ran*_tdoc_chunks`, and the change-request corpus. To locate a specific TDoc, CR, or spec,
-   check every partition with `probe_entity_partitions.py --id <번호>`, substituting its number.
+   `ran*_tdoc_chunks`, and the change-request corpus. Look up identifiers one WG at a time.
+   For example, to check a specification number in RAN1, run
+   ```bash
+   "$PY" -B scripts/capability/answer/answer_pipeline/probe_entity_partitions.py --wg 1 --id 38.214
+   ```
+   Set `--wg` to a number from 1 to 5. The tool can infer it for TDoc IDs beginning with
+   `R1-` through `R5-`. If no results match, check the WG's coverage and identifier format.
 4. **Search across WGs** (§0.4 item 4). If the topic spans WGs, search each relevant partition.
    See `docs/capability/answer/standards/cross_wg_retrieval.md` for routing.
 5. **Fetch full text.** Probe excerpts are truncated. Retrieve and read every chunk's full text
    if it will inform the verdict (§0.4 item 5).
+   ```bash
+   "$PY" -B scripts/capability/answer/answer_pipeline/board_fetch_chunks.py \
+       --spec "$D/fetch_spec.json" --out "$D/chunks.json"
    ```
-   "$PY" -B scripts/capability/answer/answer_pipeline/board_fetch_chunks.py --spec <fetch_spec.json> --out <chunks.json>
-   ```
-   Keep `fetch_spec.json` and `chunks.json` in the scratchpad as intermediate inputs. The
-   recording tool in the next step keeps the full text in the case.
+   The logging tool in item 8 saves the text from `chunks.json` in the case directory.
 6. **Record a disposition for every logged hit** (Rule 33). Note whether you obtained its full
    text or why it was rejected. For each probe's rank-1 hit, also record the reading attestation,
    such as `read_chars` (0 if lookup failed), alongside the retrieval result or rejection
@@ -183,19 +193,17 @@ Follow system_prompt §0.7 step 5 and Rules 29, 30, and 33.
      Record attempted sources and reasons for failure in the audit trail.
 8. **Use the recording tool to write the ledger.** Do not transcribe retrieved text, probes,
    or external lookup records by hand.
-   Set `C` and `D` to the current case and search directories. Follow the
+   Follow the
    [audit input formats](../../scripts/capability/answer/README.md#retrieval-records) and include
    only options for evidence you collected. Use `--dry-run` to check inputs first.
-   ```
-   C=docs/capability/answer/cases/local_question
-   D=logs/capability/answer/local_question
+   ```bash
    W=scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py
    "$PY" -B "$W" --log "$C/retrieval_log.json" --chunks "$D/chunks.json" \
        --probes "$D/probes.json" --probe-results "$D/probe_results.json" \
        --toc-sweep "$D/sweep.json" --hit-dispositions "$D/hits.json" \
        --web-receipts "$D/web_receipts.json"
    ```
-   It creates `*_bodies.jsonl` with the text SHA256 and run identity and sets `bodies_ref`
+   It creates `*_bodies.jsonl` with the text SHA256 and run identity and sets `full_chunk_reads.bodies_ref`
    in `retrieval_log.json` to reference it. It also populates `full_chunk_reads`, `probes`,
    `web_verification`, and `provenance`. Keep the ledger and the referenced text together.
    `--chunks` preserves existing answer seals. Only `--seal-answer` in Stage 9 records the final
@@ -245,8 +253,8 @@ Write the ledgers before the body. The body is derived from the ledgers (§0.11)
    and why if you did not (R48).
 3. Once the ledger is final, put the full text of every cited chunk in the log so the gate
    can check it without Qdrant.
-   ```
-   "$PY" -B scripts/capability/answer/answer_pipeline/complete_grounding_fullbody.py --case-dir <케이스>
+   ```bash
+   "$PY" -B scripts/capability/answer/answer_pipeline/complete_grounding_fullbody.py --case-dir "$C"
    ```
 
 **Check.** The ledger contains every claim used in the verdict and records corpus membership
@@ -259,12 +267,12 @@ lookups for each `미적재` row.
    the shared runner for revision maintenance and condition diagnosis below.
 2. Follow the §0.3 structure: conclusion, term decomposition, analysis by case, comparison
    table, cross-check against standards structure, then Honest gap.
-3. The first line is `# SPECTRA 답변 — <도메인 주제>`, followed by `> 검색 방식: …` (§0.0).
+3. Follow the title with a retrieval note (§0.0). For example, in English use
+   `# SPECTRA Answer — <topic>` followed by `> Retrieval method: …`.
    Keep Qdrant and Neo4j out of the title and body.
-4. For answer style (§0.9), state the conclusion first in one natural Korean sentence and
-   follow with the clause that determines it. Give authority to the clause, not an assertion
-   by the system. Do not organize the body in proof order. Put verification steps such as
-   decisive quantities, binding triples, and independent derivation in the audit trail.
+4. In the language selected in Stage 2, state the conclusion in one sentence and cite the
+   supporting clause (§0.9). Put the quantities that determine the answer, evidence links,
+   and independent derivation in the audit trail.
 5. **Separate audiences** (system_prompt, “OUTPUT AUDIENCE & ARTIFACT SEPARATION”). Keep
    retrieval steps, tools, collections, chunkIds, and Rule numbers out of the body. The
    `AUDIENCE-LEAK` gate in `audit_answer.py` defines the canonical forbidden vocabulary.
@@ -276,10 +284,12 @@ lookups for each `미적재` row.
 
 ### Stage 7 — Run audit gates
 
-```
+Use the case directory `C` from Stage 3.
+
+```bash
 P=scripts/capability/answer/answer_pipeline/audit_answer.py
-"$PY" -B "$P" --answer <케이스>/01_spectra_answer.md --strict
-"$PY" -B "$P" --answer <케이스>/01_spectra_answer_audit_trail.md --strict
+"$PY" -B "$P" --answer "$C/01_spectra_answer.md" --strict --verbose
+"$PY" -B "$P" --answer "$C/01_spectra_answer_audit_trail.md" --strict
 "$PY" -B "$P" --doctrine-scan
 "$PY" -B "$P" --code-neutrality
 ```
@@ -289,9 +299,9 @@ P=scripts/capability/answer/answer_pipeline/audit_answer.py
   duplicate the list here.
 - If a gate fails, return to the relevant stage, rewrite from the ledger, then regenerate the
   body. Do not edit just the failing sentence to pass the gate.
-- A pass confirms the implemented checks for citations, retrieval records, file hashes,
-  and similar conditions. Check verdict accuracy against the originals and in independent
-  review at the next stage.
+- A first draft may have no final hash yet. In that case `HAND-PATCH` (R50) can be `unknown`
+  even if `--strict` succeeds. Complete the hash check in Stage 9. Verify the conclusion
+  against the source and through independent review.
 
 ### Stage 8 — Ask separate reviewers to challenge the answer
 
@@ -317,19 +327,19 @@ If you cannot arrange independent reviewers, record that review is pending.
 
 ### Stage 9 — Record the final answer's path and hash
 
-1. Once the body is final, record its path and SHA256 in the ledger (Rule 35 (d)).
-   ```
+1. Record the final file path and SHA-256 in the retrieval log (Rule 35(d)). After regeneration,
+   check that the latest regeneration record matches the current file hash and names probes
+   present in the log.
+   ```bash
    "$PY" -B "$W" --log "$C/retrieval_log.json" --seal-answer
    ```
-2. For a new case adopting a maintenance or condition-diagnosis candidate, add
-   `--evidence-workflow <새 workflow 폴더>`, using the new workflow directory. The final body
+2. For a new case adopting a maintenance or condition-diagnosis candidate, set `WORKFLOW`
+   to its run directory and add `--evidence-workflow "$WORKFLOW"` to the command. The final body
    must match the candidate, request, and call records. Write a `## Answer provenance`
    block in the audit trail.
-3. Repeat all four Stage 7 commands. `HAND-PATCH` compares the current file hash with the
-   final record. A mismatch still passes if the new hash matches the regeneration record.
-   The result is `unknown` if a necessary hash is unavailable or a file cannot be read.
-   Any other mismatch blocks the run. For `unknown`, inspect the records and files and
-   check again.
+3. Repeat all four Stage 7 commands. Confirm that `HAND-PATCH` verified the answer hash.
+   If it reports `unknown`, inspect the file and `provenance.answer_sha256`, then rerun the
+   audit. Mark the task complete only after verifying the hash.
 
 ## Explicit revision maintenance and condition diagnosis
 
@@ -350,7 +360,7 @@ question and original text in either workflow.
    By default the active conversational agent writes judgments at each step. On exit code
    4, open `pending_task` in `receipt.json` and use the `response_template` to create
    `submission.json` with the actual `agent`, `execution_id`, and `result`. Add
-   `--resume --response <submission.json>` to the same command to validate it and continue.
+   `--resume --response submission.json` to the same command to validate it and continue.
    Only when choosing automated CLI execution, specify `--runner-config` and a call budget
    from the start. Assign answer-blind reference work and independent new drafting to an
    agent or conversation in a new context given only the task payload. If a new context
@@ -404,7 +414,7 @@ for usage.
 | `board_semantic_probe.py` | Run semantic probes (Stage 3) |
 | `board_fetch_chunks.py` | Fetch full text by chunkId (Stage 3) |
 | `board_write_retrieval_log.py` | Record retrieved text, probes, external lookups, and the final answer path and hash (Stages 3 and 9) |
-| `probe_entity_partitions.py` | Locate a TDoc, CR, or spec across all partitions (Stage 3) |
+| `probe_entity_partitions.py` | Look up a TDoc, CR, spec number, or section ID in the selected WG’s collections (Stage 3) |
 | `corpus_membership.py` | Check whether a spec is loaded in the corpus and record the result (Stage 5) |
 | `complete_grounding_fullbody.py` | Preserve cited chunks' full text in the log (Stage 5) |
 | `retrieve.py` | Expand vocabulary, capture a vocabulary snapshot, and query the Feature catalog (Stage 2) |

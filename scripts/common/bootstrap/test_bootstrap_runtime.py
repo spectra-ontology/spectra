@@ -190,6 +190,64 @@ class GraphEntryGuardTests(unittest.TestCase):
         state.assert_not_called()
         execute.assert_not_called()
 
+    def test_retry_inherits_listing_stop_before_preflight_plan_and_execution(self):
+        end = 'bounded.meetings.urls'
+        key = end + '@RAN1'
+        requested = {'RAN1': [121, 121]}
+        scope = {'wgs': ['RAN1'], 'requested': requested, 'full': False, 'company_min_tdocs': 10,
+                 'meetings': {'RAN1': ['TSGR1_121']}}
+        scope.update(runner.bounded_scope.selection_from_options(
+            build_mode='bounded', data_kinds=['tdoc'], wgs=scope['wgs'], requested=requested))
+        for mode, status in [(['--check-scope'], 'failed'), ([], 'running'), (['--execute'], 'failed')]:
+            state = {'steps': {key: {'status': status, 'until': end}}}
+            argv = ['run_bootstrap.py', *mode, '--retry-step', key]
+            with self.subTest(mode=mode), patch.object(sys, 'argv', argv), \
+                    patch.object(stage_graph, 'load_scope', return_value=scope), \
+                    patch.object(runner, 'load_state', return_value=state), \
+                    patch.object(runner.cq_scope_preflight, 'audit') as audit, \
+                    patch.object(runner.cq_scope_preflight, 'require'), \
+                    patch.object(runner, 'plan') as plan, \
+                    patch.object(runner, 'execute', return_value=0) as execute, redirect_stdout(io.StringIO()):
+                self.assertEqual(runner._main(), 0)
+                if '--check-scope' in mode:
+                    picked = audit.call_args.args[1]
+                elif mode:
+                    picked = execute.call_args.args[0]
+                    self.assertEqual(execute.call_args.kwargs['until'], end)
+                else:
+                    picked = plan.call_args.args[0]
+                self.assertEqual([s.stage_id for s in picked], ['bounded.meetings.preflight', end])
+                argv.extend(['--until', 'bounded.meetings.download'])
+                with self.assertRaisesRegex(runner.Refused, '--until bounded.meetings.urls'):
+                    runner._main()
+
+    def test_direct_retry_cannot_widen_the_wg_or_stage_range(self):
+        end = 'bounded.meetings.urls'
+        start = 'bounded.meetings.preflight'
+        key = end + '@RAN1'
+        requested = {'RAN1': [121, 121], 'RAN2': [120, 120]}
+        scope = {'wgs': list(requested), 'requested': requested, 'full': False, 'company_min_tdocs': 10,
+                 'meetings': {'RAN1': ['TSGR1_121'], 'RAN2': ['TSGR2_120']}}
+        scope.update(runner.bounded_scope.selection_from_options(
+            build_mode='bounded', data_kinds=['tdoc'], wgs=scope['wgs'], requested=requested))
+        state = {'steps': {}}
+        argv = ['run_bootstrap.py', '--execute', '--wg', 'RAN1', '--from', start, '--until', end]
+        with patch.object(sys, 'argv', argv), patch.object(stage_graph, 'load_scope', return_value=scope), \
+                patch.object(runner, 'load_state', return_value=state), \
+                patch.object(runner, 'execute', return_value=0) as execute, redirect_stdout(io.StringIO()):
+            self.assertEqual(runner._main(), 0)
+            filters = execute.call_args.kwargs['filters']
+            self.assertEqual(filters, {'wgs': ['RAN1'], 'start': start})
+            state['steps'][key] = {'status': 'failed', 'until': end, 'filters': filters}
+            for flags in ([], ['--from', start], ['--wg', 'RAN1']):
+                argv[:] = ['run_bootstrap.py', '--execute', '--retry-step', key, *flags]
+                with self.assertRaisesRegex(runner.Refused, '--wg.*--from'):
+                    runner._main()
+            execute.assert_called_once()
+            argv.extend(['--from', start])
+            self.assertEqual(runner._main(), 0)
+            self.assertEqual([s.key for s in execute.call_args.args[0]], [start + '@RAN1', key])
+
     def test_default_plan_identifies_saved_mode_without_executing(self):
         for mode in ('bounded', 'full'):
             scope = self.ts_scope() if mode == 'bounded' else {'wgs': ['RAN1'], 'build_mode': 'full'}
@@ -279,7 +337,8 @@ class StatusReadTests(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [])
 
     def test_running_record_and_held_lock_have_distinct_meanings(self):
-        self.write(self.directory / 'state.json', {'steps': {'p0.meetings.download@RAN1': {'status': 'running'}}})
+        self.write(self.directory / 'state.json', {'steps': {
+            'bounded.meetings.urls@RAN1': {'status': 'running', 'until': 'bounded.meetings.urls'}}})
         self.assertEqual(runner.status_snapshot(self.root)['bootstrap_lock'], 'absent')
         with rt.bootstrap_lock(self.root):
             snapshot = runner.status_snapshot(self.root)
@@ -291,13 +350,14 @@ class StatusReadTests(unittest.TestCase):
         snapshot = runner.status_snapshot(self.root)
         self.assertEqual(snapshot['bootstrap_lock'], 'available')
         self.assertEqual(snapshot['recorded_steps']['running'], 1)
+        self.assertEqual(snapshot['attention_steps'][0]['until'], 'bounded.meetings.urls')
         self.assertIn('현재 실행 중이라는 뜻은 아닙니다', snapshot['next_action'])
 
     def test_bounded_summary_never_copies_payload_urls_errors_or_secrets(self):
         secret = 'https://{fixture_user}:{fixture_password}@example.net/secret?token={fixture_token}'
         self.write(self.directory / 'scope.json', {'wgs': ['RAN1'], 'build_mode': 'full', 'secret': secret})
         self.write(self.directory / 'state.json', {
-            'steps': {f'p0.task{n}@RAN1': {'status': 'failed', 'detail': secret} for n in range(30)},
+            'steps': {f'p0.task{n}@RAN1': {'status': 'failed', 'detail': secret, 'until': secret} for n in range(30)},
             'context': {'private': secret}, 'artifacts': {secret: 'x' * 10000}})
         logs = self.root / 'logs/tsg/RAN/formal/RAN1/phase-0/urls'
         self.write(logs / 'downloads.json', {
@@ -938,12 +998,12 @@ class ResumeTests(unittest.TestCase):
             self.stack.enter_context(item)
         self.stack.enter_context(redirect_stdout(io.StringIO()))
 
-    def run_steps(self, steps=None, retry=None, failure=False):
+    def run_steps(self, steps=None, retry=None, failure=False, until=None, filters=None):
         def perform(step, *, resource_environment=None):
             self.path.write_text(step.stage_id + (" partial" if failure else ""))
             return (1 if failure else 0), 0.1
         with patch.object(runner, "run_step", side_effect=perform) as run:
-            result = runner.execute(steps or self.steps, self.state, False, retry)
+            result = runner.execute(steps or self.steps, self.state, False, retry, until=until, filters=filters)
         return result, run.call_count
 
     def test_adjacent_stages_update_same_output_then_skip_on_healthy_resume(self):
@@ -992,6 +1052,20 @@ class ResumeTests(unittest.TestCase):
             self.run_steps([self.steps[0]])
         self.assertEqual(self.run_steps([self.steps[0]], retry={"a@RAN1"}), (0, 1))
         self.assertEqual(self.path.read_text(), "a")
+
+    def test_stop_survives_failure_then_allows_explicit_continuation(self):
+        key = 'a@RAN1'
+        filters = {'start': 'a'}
+        self.assertEqual(self.run_steps(self.steps[:1], failure=True, until='a', filters=filters), (1, 1))
+        self.state = runner.load_state()
+        self.assertEqual(self.state['steps'][key]['filters'], filters)
+        for explicit in (None, 'a'):
+            self.assertEqual(runner.retry_until(self.state, [key], explicit, filters=filters), 'a')
+        self.assertEqual(self.run_steps(self.steps[:1], retry={key}, until='a', filters=filters), (0, 1))
+        self.assertNotIn('until', runner.load_state()['steps'][key])
+        self.assertNotIn('filters', runner.load_state()['steps'][key])
+        self.assertEqual(self.run_steps(), (0, 1))
+        self.assertEqual(self.path.read_text(), 'b')
 
     def test_mandatory_declared_output_missing_is_failed_not_done(self):
         with patch.object(runner, "run_step", return_value=(0, 0)):

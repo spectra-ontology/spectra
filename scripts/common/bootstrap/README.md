@@ -148,17 +148,18 @@ bis·전자회의도 포함하므로 `-e`·`_e`·bis를 포함한 실제 폴더 
 선택 조건·범위 manifest·원문·파생 자료를 함께 대조합니다. RAN별 선행 입력과 지원 조건은
 [설치 안내 5.2절](../../../docs/common/process/internal_install_guide.md#52-실제-업무용-구축-범위를-선택한다)을 따릅니다.
 
-개인 PC의 첫 회의 구축은 설치 안내의 `SCOPE_ARGS`·`RESOURCE_ARGS`를 준비한 뒤 다음 명령으로
+개인 PC의 첫 TDoc 구축은 설치 안내의 `PROFILE_ARGS`·`SCOPE_ARGS`·`RESOURCE_ARGS`를 준비한 뒤 다음 명령으로
 목록 생성까지 진행하고 실제 다운로드 건수를 확인하는 것을 권장합니다. 패키지·고정 모델과
 로컬 환경을 먼저 점검하고 선택 회의의 원문을 받기 전에 멈춥니다.
 
 ```bash
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu \
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" \
   "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --until bounded.meetings.urls
 ```
 
-목록을 확인한 뒤에는 같은 명령에서 `--until bounded.meetings.urls`만 빼고 동일한 프로필·범위·
-자원 한도로 이어갑니다. 완료한 TDoc 구축에 회의를
+목록 생성이 중단되면 [설치 안내 8절](../../../docs/common/process/internal_install_guide.md#retry-work-build)에 따라
+원래의 `--until`을 유지해 재시도합니다. 목록이 완성되고 대상 건수와 자원 한도를 확인한 뒤
+원문을 받으려면 위 명령에서 `--until bounded.meetings.urls`만 뺍니다. 완료한 TDoc 구축에 회의를
 추가할 때는 [갱신 안내](../../../docs/common/process/internal_update_guide.md#14-회의tdoc-선택-구축에-다음-회의를-추가하기)의
 전용 실행기를 사용합니다. `--status`는 추가 실행의 저장된 완료 세대와 현재 단계도 함께 표시합니다.
 
@@ -191,7 +192,7 @@ CPU 프로필은 CPython 3.10·Linux x86_64·glibc 2.28 이상에서 지원하�
 |---|---|
 | `--execute` | 단계를 실제로 실행합니다. 기본 모드는 계획 조회입니다 |
 | `--status` | 저장된 실행·다운로드 기록을 짧게 조회합니다. 단계 실행·네트워크·DB 접근·파일 쓰기를 수행하지 않습니다 |
-| `--check-scope` | 선택 CQ의 필수 회의를 읽기 전용으로 확인합니다. 모델·DB·상태 조회와 쓰기를 수행하지 않으며 `--execute`와 함께 사용하지 않습니다 |
+| `--check-scope` | 선택 CQ의 필수 회의를 읽기 전용으로 확인합니다. `--retry-step`과 함께 쓰면 저장된 종료 단계도 읽습니다. 모델·DB 접근은 없으며 `--execute`와 별도로 사용합니다 |
 | `--wg RAN1` | 지정 WG를 실행합니다. 여러 번 지정할 수 있으며 WG 공통 단계는 항상 포함합니다. 저장 범위 밖의 WG는 거절합니다 |
 | `--from <단계>` · `--until <단계>` | 실행할 단계 범위를 선택합니다 |
 | `--allow-open` | open 항목이 있는 단계의 실행을 허용합니다 |
@@ -233,8 +234,11 @@ CPU 프로필은 CPython 3.10·Linux x86_64·glibc 2.28 이상에서 지원하�
 수 없어 자동 재개하지 않습니다. 정상 종료한 단계는 선택한 파티션의 파일 SHA와 DB checkpoint를
 대조합니다. 뒤 단계가 같은 파일을 갱신하면 가장 최근에 그 파일을 만든 단계의 SHA가 기준입니다.
 
-실패·진행 중 상태는 `--retry-step 단계@WG`를 명시해야 하며, 강제종료 후 파일·DB가 마지막
-checkpoint와 달라지면 자동 재시도를 거부합니다. DB 검사는 store ID·labels/counts·컬렉션 설정과
+처음 실행한 작업 폴더와 코드 버전에서 `--retry-step 단계@WG`로 실패·중단된 단계를 재시도합니다.
+실행기는 `--status`에 표시된 `--until`을 자동으로 적용하고 다른 값은 거절합니다. 종료 단계가
+기록되지 않았다면 원래 명령의 `--until`을 직접 지정합니다. `run_bootstrap.py`에서 따로 지정한
+`--wg`와 `--from` 조건은 재시도할 때도 유지합니다. 강제 종료 후 파일·DB가 마지막 checkpoint와 달라지면 자동 재시도를 거부합니다.
+DB 검사는 store ID·labels/counts·컬렉션 설정과
 count를 읽습니다. 이 DB checkpoint의 확인 범위는 저장소·스키마·건수이며, 같은 건수의 본문·벡터
 변경은 별도 내용 대조가 필요합니다. 첫 실행과 재개 시 파일 해시 비용은 선택한 파티션의 데이터 크기에 비례합니다.
 회의 파일 다운로드도 이미 완료된 파일의 길이·SHA를 다시 확인한 뒤 일치하는 파일은 전송을

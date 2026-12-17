@@ -36,7 +36,7 @@ MATERIAL_REQUIRED_MESSAGE = (
     '선택하거나 --data-kind TS 또는 TR과 --spec·--release를 함께 지정한다. '
     '회의 기고문은 --data-kind tdoc와 회의 범위 또는 --meeting을 지정한다.\n'
     '예시: PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --preview --profile cpu '
-    '--build-mode bounded --scope RAN1 --document RAN1:TS:38.214:18\n'
+    '--build-mode bounded --scope RAN1 --data-kind TS --spec RAN1:38.214 --release 18\n'
     '예시의 자료는 자신의 목적에 맞게 선택한다. 회의록·CR·메일을 포함한 자료별 입력은 '
     'docs/common/process/internal_install_guide.md의 5.2절을 따른다.'
 )

@@ -14,7 +14,11 @@ SPECTRA was developed with support from Samsung Electronics.
 | Distribution branch or tag, if specified | |
 | Contact for questions and suggestions | |
 
-This guide introduces SPECTRA to new users and the people coordinating an internal rollout. It explains what the project is for, what the team distributes, and how to get started and maintain your build. The **Detailed guide map** at the end points to installation commands and the checks for each workflow. The desktop copy is for reading. Run commands and follow the full set of references from the Git checkout. If you are reading the HTML or PDF version, use the filenames to locate the guides in the repository and open them with your agent or a Markdown preview.
+This guide introduces SPECTRA to new users and people coordinating an internal rollout.
+It explains what the team distributes and how to get started and maintain your build.
+The [detailed guide map](#8-detailed-guide-map) points to installation commands and checks for each workflow.
+Run commands in the Git checkout or extracted distribution. If you are reading HTML or PDF, give your
+agent the filename from the table or open it in the distribution.
 
 ## 1. What is SPECTRA for?
 
@@ -36,7 +40,7 @@ You can adapt these examples by changing the inputs or the output format, or by 
 
 ![Deployment diagram showing how shared source code and local downloads feed a local knowledge base used by an approved agent](../../../common/process/assets/distribution-guide/source-and-local.en.svg)
 
-*Figure 1. The distribution shares the instructions and code needed to rebuild. Each PC prepares its own source materials, models, and database contents. Analysis and writing use an agent connection approved by the company.*
+*Figure 1. The distribution shares the instructions and code needed to rebuild. Each PC prepares its own source materials, models, and database contents. Analysis and writing use an agent connection approved by the company. [Editable figure](../../../common/process/assets/distribution-guide/source-and-local.en.svg).*
 
 | Component | What it includes or does |
 |---|---|
@@ -73,7 +77,19 @@ Narrow the scope in this order.
 
 Begin with [the personal-PC or server decision](internal_agent_workflow.md#installation-target) and check available resources and whether the environment is shared. On a personal PC, prioritize a small work dataset and sequential execution. On a server, check with the operator, identify existing services and allocated resources, confirm that the database environment is independent, and plan the scope needed. A full-WG build remains a separate choice on servers. The [resource budget guide](internal_agent_workflow.md#resource-budget) explains how to distinguish current observations, actual allocations, and your budget for the run.
 
-**Choose the relevant WG and the actual download scope separately.** Small work builds support individual TS and TR specifications for RAN1–RAN5, meeting-level TDocs and final reports, CR packs, and exact email messages. Use `--document WG:KIND:SPEC:Release` to select TS and TR specifications from multiple WGs and assign a different Release to each specification. Name every WG in `--scope` as well. Select one Release per WG, material type, and specification. In a separate TDoc run, select a meeting-number range or an exact folder and review the actual download list. A work build processes the full text of the selected TDoc folders, which can contain thousands of files even for one meeting. The smoke test checks one TDoc instead. Final reports accept the same meeting selection. Choose CRs by official pack, WG, and Release, and email by exact message ID. TDoc, final report, CR, and email builds use an independent environment for each source type. See section 5.2 of the installation guide for input formats and what is checked. Keep the fixed smoke test separate from work builds that use sources you choose. If a small build you need is unsupported, such as selecting email by date range, determine what the existing sources can answer or what implementation would be needed.
+**Choose the relevant WG and the actual download scope separately.** Use `--build-mode bounded` to
+select materials for RAN1–RAN5. Specify each WG with `--scope`.
+
+- **TS and TR** can span multiple WGs in one build. Use `--document WG:KIND:SPEC:Release` to select
+  one Release per combination of WG, material type, and specification.
+- **TDocs and final reports** accept a meeting-number range or an exact folder. Review the download list.
+  The smoke test checks one TDoc. A TDoc work build processes the full text in the selected folders,
+  which can include thousands of files for one meeting.
+- Select **CRs** by official pack, WG, and Release. Select **email** by WG, archive code, and message ID.
+
+Use fresh source and data directories and empty independent databases for each of TDocs, final
+reports, CRs, and email. For unsupported selections such as email by date range, determine what
+existing sources can answer and what implementation would be needed.
 
 A full-WG build is a separate path selected explicitly with `--build-mode full` after checking download sizes and resource limits. Meeting filters in this path apply to meeting materials, TDocs, and their derived outputs. TS, TR, CR, and email use the full set of each source type for the selected WGs. Check prerequisite meetings and CQ requirements in [section 5.2 of the installation guide](internal_install_guide.md#52-select-the-data-for-your-work).
 
@@ -81,7 +97,7 @@ A full-WG build is a separate path selected explicitly with `--build-mode full` 
 
 ![First-use steps: choose a goal and resource budget, build only the materials you need, and expand when the results warrant it](../../../common/process/assets/distribution-guide/first-use.en.svg)
 
-*Figure 2. Set the goal and resource budget, test with representative inputs, then select and build materials for your own work. [Editable figure](../../../common/process/assets/distribution-guide/first-use.svg).*
+*Figure 2. Set the goal and resource budget, test with representative inputs, then select and build materials for your own work. [Editable figure](../../../common/process/assets/distribution-guide/first-use.en.svg).*
 
 ### 4.1 Prepare the repository and environment
 
@@ -155,7 +171,7 @@ Keep retrieval records and independent review so you can check adapted results a
 
 ![Maintenance diagram separating code updates, source data refreshes, and embedding model changes, with checks of search and work results](../../../common/process/assets/distribution-guide/update-paths.en.svg)
 
-*Figure 3. Use different update paths for source code, selected or full datasets, and embedding models. After each change, check actual search and work results, and keep a rollback point. [Editable figure](../../../common/process/assets/distribution-guide/update-paths.svg).*
+*Figure 3. Use different update paths for source code, selected or full datasets, and embedding models. After each change, check actual search and work results, and keep a rollback point. [Editable figure](../../../common/process/assets/distribution-guide/update-paths.en.svg).*
 
 | What changed | Update path | What to verify afterwards |
 |---|---|---|
@@ -194,7 +210,7 @@ Users **start with a small check on representative materials, then build the sco
 
 ## 8. Detailed guide map
 
-The guide files are under `docs/en/common/process/` for English and `docs/common/process/` for Korean. When reading a PDF, pass the filename to your agent or locate it in the repository.
+The guide files are under `docs/en/common/process/` for English and `docs/common/process/` for Korean.
 
 | What you want to do | Guide to read next |
 |---|---|

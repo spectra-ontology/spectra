@@ -33,7 +33,7 @@
 #      프로필 생략 시 활성/단독 기존 환경을 재사용하고, 새 설치는 GPU를 기본으로 한다.
 #   --until 단계 는 업무 구축을 해당 단계까지 실행한다. 준비·모델·자원 점검은 같은 순서로 수행한다.
 #      회의 원문 수신 전 목록만 확인하려면 --until bounded.meetings.urls 를 지정한다.
-#      같은 명령에서 --until과 단계 값을 빼면 저장한 범위로 이어서 실행한다.
+#      실패한 단계의 --retry-step은 기존 --until을 유지한다. 성공 후 두 옵션을 빼면 후속 단계를 실행한다.
 #   bash scripts/common/bootstrap/install.sh                          # 저장된 같은 범위 재개
 #   bash scripts/common/bootstrap/install.sh --build-mode full --scope RAN1 # RAN1의 전체 구축 경로
 #   bash scripts/common/bootstrap/install.sh --build-mode full --scope RAN1 --meeting RAN1:TSGR1_115 --plan
@@ -463,7 +463,7 @@ if [ "$plan" = 1 ]; then
   run_args=()
 else
   step "4a. 선택한 CQ의 회의 범위"
-  "$PY" "$HERE/run_bootstrap.py" --check-scope "${stage_args[@]}"
+  "$PY" "$HERE/run_bootstrap.py" --check-scope "${stage_args[@]}" "${retry_args[@]}"
   step "5. 점검(bge-m3 받기 포함)"
   guarded "$PY" "$HERE/doctor.py" --fetch-model
   step "6. 구축 실행"

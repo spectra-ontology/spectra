@@ -461,11 +461,15 @@ and expand from there. `doctor` uses the historical full-build size as a disk
 threshold only when `scope.json` explicitly selects a full build. For no scope
 or a partial scope, it warns with current free space and the full-build reference.
 Prepare Python and the packages through the installer and set `PY` to the absolute
-path of that virtual environment's Python. For manual smoke-test preparation, run:
+path of that virtual environment's Python. Before downloading the pinned model, check the smoke environment locally.
 
 ```bash
-"$PY" -B scripts/common/bootstrap/doctor.py --no-network --smoke
+"$PY" -B scripts/common/bootstrap/doctor.py --no-network --smoke --plan
 ```
+
+`--no-network` skips external connectivity checks. With `--plan`, a missing model in the
+cache produces a `WARN`. After downloading the model, repeat the command without `--plan`.
+A missing model then produces a `FAIL`. Neither check downloads the model.
 
 `--smoke` shows currently available space rather than the historical full-build
 size, even if a full scope already exists. The peak disk space for smoke testing
@@ -1315,12 +1319,13 @@ tool. Read the short preview JSON and verify these fields.
 | Exit code and execution scope | Confirm exit code `0`, `execute: false`, `writes: 0`, and `network: 0` |
 | Install profile | `profile` matches the selected `cpu` or `gpu` |
 | Bounded work build | `selection.mode` is `bounded`, and data, specs, and releases in `selection.selection` match the request |
-| Meetings and counts | Compare the folders in `selection.meetings` with `selection.counts`. One spec gives `spec_release_pairs: 1`; one email gives `email_messages: 1` |
+| Meetings and counts | Compare `selection.meetings.<WG>.folders` with `selection.counts`. One spec gives `spec_release_pairs: 1`; one email gives `email_messages: 1` |
 | Fixed smoke test | Confirm `selection.mode: smoke`. This path is separate from spec and meeting selection for work |
 | Resources | Check `disk`, `memory_reserve_state`, `maximum_growth`, and `next`. If the exit code is nonzero or a resource check blocks the run, address the cause and repeat the preview |
 
-`unknown` means a value such as download size or peak usage has not been measured. It can appear
-with exit code 0 and does not establish that enough space is available. After confirming the scope
+Unmeasured numbers in `estimate` are `null`. If you set `--max-new-gb` and there is no baseline
+yet for measuring growth, `maximum_growth.state` is `unknown`. Check the space needed for the
+build separately even when the exit code is 0. After confirming the scope
 and limits, replace `--preview` with `--plan`, leaving the other options in place. For input
 errors, follow the relevant row in §10. Keep required options and do not switch to `full` just
 to get past an error.
@@ -1362,7 +1367,7 @@ SCOPE_ARGS=(--build-mode bounded --scope RAN1 --data-kind tdoc --min-company-tdo
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --preview
 ```
 
-RAN2–5 use the same syntax. Check actual folder names with `--list-meetings` below and use
+RAN2–5 use the same syntax. Check the [meeting catalog in your checkout](#meeting-folders) and use
 `--exclude-meeting WG:folder` where needed. **A WG without both range endpoints or an explicit
 meeting selection is not enough to start a bounded TDoc build.** Check the selected folders in
 preview, then reuse the arrays for `--plan` in §6 and execution in §7. Distinguish folder count
@@ -1373,19 +1378,19 @@ as `TSGR1_100` and `TSGR1_100_e`, preview reports both names and stops. Use `--m
 the one you want. If the selection includes a folder outside the intended scope, such as a canceled
 meeting, exclude it with `--exclude-meeting` and check the revised list.
 
-For a first meeting build on a personal PC, prepare the environment through §6, then generate
-only the download list to check the actual count before collecting documents. This command uses
-the regular profile, limits, and preparation. It prepares the packages and pinned model and checks
-the environment, then stops before downloading the selected meeting's documents. Use it on the
-bounded TDoc route.
+For your first TDoc build on a personal PC, use this plan command in place of the general one in §6.
+Review the plan, then run the next installation command it prints. That command prepares the pinned
+model, checks the environment, and stops after listing the meeting files, before downloading TDocs.
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" \
-  "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --until bounded.meetings.urls
+  "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --until bounded.meetings.urls --plan
 ```
 
-After checking the list and limits, remove only `--until bounded.meetings.urls` and continue
-with the same profile, scope, and limits. This route downloads one file at a time. To narrow the
+If list generation stops early, retain `--until bounded.meetings.urls` as in the
+[retry example in §8](#retry-work-build). Once the list is ready, review the count and resource
+limits. When ready to fetch originals, remove `--until bounded.meetings.urls` from the printed
+execution command and keep the same profile, scope, and limits. It downloads one file at a time. To narrow the
 scope again, stop and plan in a fresh work checkout. Leave the started run's `scope.json` and
 `state.json` unchanged.
 
@@ -1447,8 +1452,8 @@ provide the matching list. Do not combine `--document` with `--spec` or `--relea
 releases for the same WG, kind, and spec. A meeting or folder does not select TS/TR data. Use the
 separate path above for meeting TDocs.
 
-Check the combinations in preview and use the same selection for `--plan` in §6 and execution
-in §7. The official archive lookup and download confirm availability. Within the release, the
+Keep the same options from preview through `--plan` in §6 and execution in §7. The installer saves
+`--document` and `--spec` as distinct scopes even for the same specification and release. The official archive lookup and download confirm availability. Within the release, the
 build chooses the newest version in the official list and records the SHA of the original and
 extracted text. It collects only the selected sources and verifies parsing, reference hubs, SHACL,
 KG, VDB, source links, and search within scope. This is distinct from completing the whole WG's
@@ -1546,10 +1551,10 @@ TDoc build and Phase 10/11 updates to a full build.
 `--preview` uses only the Python standard library. It installs nothing, writes no files,
 and makes no network calls. It displays the selection and the resources it can currently
 inspect. `--plan` is the separate command that sets up the environment and shows the stage plan.
-Unmeasured peak consumption displays as `unknown`. Preview counts WGs, meeting folders, and
-specified spec–release combinations from the local catalog and inputs. Remote file counts,
-download bytes, peak disk usage, and run time require measurement and remain `unknown` until
-then. Do not use the local meeting folder count as a download count or size estimate.
+Preview counts WGs, meeting folders, and spec–release combinations from the local catalog and
+inputs. The `estimate` fields for remote files (`source_file_count`), download bytes
+(`source_download_bytes`), peak disk usage (`total_peak_bytes`), and run time (`processing_seconds`)
+are `null` because preview does not measure them.
 
 In shared setup, `--min-free-gb` is the free disk to reserve on each inspected filesystem,
 `--max-new-gb` is the sum of disk used across the inspected filesystems since the start of
@@ -1576,16 +1581,14 @@ installer refuses to continue. If setup discovers Docker storage on another file
 adds a baseline for that filesystem without changing the earlier ones. Subsequent stages and
 resumes calculate growth against all saved baselines. If resources run low, the installer
 stops current work and preserves verified download ranges and stage outputs. Inspect partial
-work build outputs and then use `--retry-step stage@WG` in §8. Do not delete baseline or state
-files to bypass the check. External services and other processes are not stopped automatically.
+work build outputs and status, then resume as described in [§8](#retry-work-build). Preserve
+baseline and state files. External services and other processes are not stopped automatically.
 
 For a work build after smoke, go to **the root of a fresh source checkout set aside for work**.
-If you opened a sandbox subshell for practice, leave it with `exit` first. You can define the
-Bash arrays before installation. Before using Python to list folders or save a scope, run
-`--plan` as described in §6 to prepare that checkout's virtual environment. If you explicitly
-chose a full build, prepare a plan with the WG, the meeting-number range, and `--build-mode full`.
-You can inspect the folders and plan again with exact folder conditions. Before the actual build,
-review additional download size, prerequisites, and limits, and confirm the scope.
+If you opened a sandbox subshell for practice, leave it with `exit` first. Choose folders from
+the local meeting catalog and check them with `--preview` before installation. Use `--plan` in
+§6 to save your scope. Review the additional download size, prerequisites, and resource limits
+before starting the build.
 
 #### Supported routes and prerequisites
 
@@ -1675,16 +1678,17 @@ It is fixed once the build starts. To compare another threshold, use a separate 
 | `RAN1:115` | 115 and any listed bis folders with the same number |
 | `TSG_RAN` | All plenaries, with no number filter |
 
+<a id="meeting-folders"></a>
+
 #### Select exact regular, bis, and electronic meeting folders
 
 Use `--scope` once per WG. `RAN1:115` includes 115 and listed bis folders with the same number.
 To distinguish regular, bis, and electronic meetings or to pick nonconsecutive meetings, check
-their exact names against the baseline catalog and use the options below. Listing does not
-create files.
+the exact names in the local catalog before installing. For other WGs, replace `ran1` in the
+filename with `ran2` through `ran5`.
 
 ```bash
-PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python" # GPU profile uses scripts/common/bootstrap/.venv/bin/python
-"$PY" -B scripts/common/bootstrap/prepare_scope.py --list-meetings RAN1
+cat scripts/common/bootstrap/seeds/meeting_list_ran1.txt
 ```
 
 Distinguish the official folder name, the meeting ID that preserves the original notation,
@@ -1701,9 +1705,9 @@ can use the normalized ID. Confirm which field your filter compares.
 | `TSGR5_86_Electronic` | `RAN5#86-e` | `RAN5#86` |
 | `TSGR5__107_Malta` | `RAN5#107` | `RAN5#107` |
 
-Use names from `--list-meetings`. Keep `b` and `bis` variants distinct from the regular meeting
-with the same number. Do not substitute one folder for another. For existing data in the full
-route, preserve the data when multiple folders share a normalized ID. Apply normalization
+Keep `b` and `bis` variants distinct from the regular meeting with the same number. Use the
+spelling in the catalog. For existing full builds, preserve the data in each folder when
+multiple folders share a normalized ID. Apply normalization
 when comparing originals, parse results, KG, and VDB. A bounded TDoc build or append rejects
 multiple folders sharing a normalized ID. Choose the one you need with `--meeting` or
 `--exclude-meeting`. For implementation details and more examples, see the
@@ -1713,17 +1717,23 @@ multiple folders sharing a normalized ID. Choose the one you need with `--meetin
 |---|---|
 | `--meeting WG:folder` | Include only the named folder. Repeat for the same WG to select several folders |
 | `--exclude-meeting WG:folder` | Exclude that folder. Repeat as needed |
-| `--show --details` | Inspect the saved scope and every selected folder without writing anything |
 
 Folder conditions apply within the WG and number range set by `--scope`. Unlisted names,
 out-of-range conditions, or including and excluding the same folder are input errors.
-This example selects only regular meetings RAN1 #114 and #116. It is **a partial collection
+This example previews only regular meetings RAN1 #114 and #116. It is **a partial collection
 and parsing scope**. The later preflight separately checks which meetings a full build needs
 for the authored CQs.
 
 ```bash
 SCOPE_ARGS=(--build-mode full --scope RAN1 --meeting RAN1:TSGR1_114 --meeting RAN1:TSGR1_116)
-"$PY" -B scripts/common/bootstrap/prepare_scope.py "${SCOPE_ARGS[@]}"
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --preview
+```
+
+After running `--plan` in your work checkout and setting `PY` for your profile in §6, use
+these read-only commands to list all RAN1 folders and then the folders in your saved scope.
+
+```bash
+"$PY" -B scripts/common/bootstrap/prepare_scope.py --list-meetings RAN1
 "$PY" -B scripts/common/bootstrap/prepare_scope.py --show --details
 ```
 
@@ -1743,7 +1753,7 @@ Meeting ranges in the full path select from the tracked collection catalog. The 
 catalog covers RAN1 84–123, RAN2 93–132, RAN3 91–130, RAN4 78–117, and RAN5 76–110. This
 is the baseline the distribution uses. It does not automatically include the latest remote
 meetings. An endpoint outside the catalog produces a warning and selects only listed meetings.
-Use `--show` below to inspect the actual selection.
+Use `--show --details` after setup in §6 to inspect the actual selection.
 
 | Data and outputs | Meeting range behavior |
 |---|---|
@@ -1773,15 +1783,23 @@ documents. Scope inclusion is a prerequisite. The original gates separately veri
 documents, exact meeting identifiers, and CQ results.
 
 This example **checks that the missing meeting blocks the full run**. Start at the repository
-root with the CA and proxy settings described above. Setup creates the virtual environment,
-packages, `.env`, and the selection list, but starts no collection, KG, or VDB work.
+root with the CA and proxy settings described above. Set `PROFILE_ARGS` and `RESOURCE_ARGS`
+from [shared setup](#bounded-examples). Setup creates the virtual environment, packages, `.env`,
+and the selection list. The subshell leaves your shell variables unchanged. The example scope
+saved by `--plan` remains in `scope.json`. No collection, KG, or VDB work starts.
 
 ```bash
-SCOPE_ARGS=(--build-mode full --scope RAN1:100-120)
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu "${SCOPE_ARGS[@]}" --plan
-PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python"
-"$PY" -B scripts/common/bootstrap/prepare_scope.py --show
-"$PY" -B scripts/common/bootstrap/run_bootstrap.py --check-scope
+(
+  case "${PROFILE_ARGS[*]}" in
+    '--profile cpu') PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python" ;;
+    '--profile gpu') PY="$PWD/scripts/common/bootstrap/.venv/bin/python" ;;
+    *) printf '%s\n' 'Set PROFILE_ARGS from section 5.2 first.' >&2; exit 2 ;;
+  esac
+  SCOPE_ARGS=(--build-mode full --scope RAN1:100-120)
+  PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --plan || exit 1
+  "$PY" -B scripts/common/bootstrap/prepare_scope.py --show || exit 1
+  "$PY" -B scripts/common/bootstrap/run_bootstrap.py --check-scope
+)
 ```
 
 The last command is expected to report missing meeting #121 and exit with code 2.
@@ -1850,7 +1868,8 @@ stages of the full run.
 
 **Before you start.** From the repository root, set up the CA and proxy as described above
 and set `PROFILE_ARGS`, `SCOPE_ARGS`, and `RESOURCE_ARGS` from §5.2 in the same Bash session.
-Keep the values you checked in preview.
+Keep the values you checked in preview. For your first TDoc build, use the [plan that stops at the
+file list](#bounded-tdocs). For other builds, use the command below.
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --plan
@@ -1932,7 +1951,8 @@ Do not use `--freeze` to approve the current candidate just to continue installa
 
 **Before you start.** Check the plan's selected scope, expected collection by data type,
 required meetings, and resource limits. Finish the local review inputs first if the route
-requires them (§5.3). Have the agent run the command below and check the progress summary.
+requires them (§5.3). Have the agent run the command printed by the plan. For a first TDoc build,
+keep `--until bounded.meetings.urls`. Review the list before starting downloads with the command below.
 For a long-running build, use an execution tool that can keep the process alive or an
 ordinary Bash terminal. If the tool cannot keep long tasks running, ask the user to run
 the same command in a terminal.
@@ -2003,30 +2023,60 @@ To rerun smoke, follow the [verification resource cleanup in §5.1](#51-verify-a
 
 Return to the same repository root and use the same environment settings and Python.
 Set `PROFILE_ARGS` and `RESOURCE_ARGS` to the profile and limits from the original run.
-If `SCOPE_ARGS` is unset in a new terminal, omit `--scope` to keep the stored scope.
-Do not add `--build-mode full` from a new example to an existing run. A full build from an
-older version with no mode field resumes under its saved contract. To change specs, meetings,
+The commands below omit `SCOPE_ARGS` to reuse the stored scope. An older full build with
+no mode field resumes under its saved contract. To change specs, meetings,
 or limits, review a separate plan. Ordinary failures and forced stops may leave different
 state. Use the relevant procedure below. A checkpoint records the file and DB state for
 resume.
 
-### After an ordinary failure, read the record and retry the affected stage
+<a id="retry-work-build"></a>
+
+### Check the failed stage and where to stop
+
+Use `PY` from §6 to inspect saved progress. A `running` entry shows the last recorded state.
+Confirm that the original process has exited before retrying.
 
 ```bash
-PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python" # GPU profile uses scripts/common/bootstrap/.venv/bin/python
 "$PY" -B scripts/common/bootstrap/run_bootstrap.py --status
-# Use the stage@WG from your failure log. The value below is an example.
+```
+
+If setup stopped without a `running` or `failed` stage, fix the cause and repeat the original
+command. Otherwise, find the actual `stage@WG` in the summary and check its log.
+HTTP 403 means access was denied and 429 indicates rate limiting. For 5xx or timeouts,
+check the server and connection.
+Resolve the cause and compare partial outputs with the checkpoint. Use `--retry-step` only for
+a `running` or `failed` stage in the current scope. The runner verifies the code, scope, initial
+inputs, file hashes, and DB checkpoints before skipping completed stages.
+
+**When retrying a partial run**, use the original working directory and code version.
+Updating the code invalidates the checkpoint. The runner automatically uses the `--until`
+shown by `--status` and rejects a different value. If no stop stage was recorded, pass the
+original `--until` explicitly. With no saved or explicit stop stage, a successful retry
+continues through the rest of the selected build.
+
+If you narrowed the run with `run_bootstrap.py`, keep the original `--wg` and `--from` filters on retry.
+
+For example, if the RAN1 TDoc listing in §5.2 failed, retry through the listing stage only.
+
+```bash
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${RESOURCE_ARGS[@]}" \
+  --until bounded.meetings.urls --retry-step bounded.meetings.urls@RAN1
+```
+
+Once the list is ready, review the count and resource limits. To start downloading the
+originals, omit both options and continue with the saved scope.
+
+```bash
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${RESOURCE_ARGS[@]}"
+```
+
+**For a full build with no stop stage**, if `p0.meetings.download@RAN1` failed, use this
+command to retry and continue through the remaining stages.
+
+```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" "${RESOURCE_ARGS[@]}" \
   --retry-step p0.meetings.download@RAN1
 ```
-
-Use the summary to identify the failure, then read the relevant lines in that stage's log.
-HTTP 403 is denial of access, 429 indicates rate limiting, and 5xx and timeouts require checks
-for server or connection problems. Do not assume it was a temporary proxy error. Fix network,
-CA, or CLI authentication issues and retry with the same input. The runner skips completed
-stages only after checking code, scope, baseline inputs, file SHAs, and DB checkpoints.
-Use `--retry-step` only on a `running` or `failed` stage within the current scope. After an
-ordinary failure, retry is allowed when saved partial outputs and the checkpoint agree.
 
 ### After a forced stop or output change, automatic resume may be refused
 
@@ -2075,7 +2125,7 @@ at `bounded.ts.cq`, TR remains to be done. If you only need the KG, consider sel
 TS or TR by itself and running through its `load` stage.
 
 Each pair of example commands only inspects the plan and CQ scope. Use the installer's
-`--until` for an actual partial run and the install command earlier in §8 to resume normally.
+`--until` for an actual partial run and the [appropriate command in §8](#retry-work-build) to resume.
 To invoke the runner directly for an existing build, first check the prepared model,
 prerequisite artifacts, and the original profile and resource policy environment variables,
 then add `--execute` to the reviewed arguments. Do not pass `--check-scope` with it. A run
@@ -2218,6 +2268,7 @@ SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
   --plan --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
+  --until bounded.meetings.urls \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
@@ -2251,7 +2302,8 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
-For the TDoc example, start the build for the same meeting with this command:
+The TDoc example stops after listing the files. Review the count and resource limits. To download
+the documents, repeat the command below with only `--until bounded.meetings.urls` removed.
 
 ```bash
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
@@ -2259,6 +2311,7 @@ SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
   --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
+  --until bounded.meetings.urls \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 

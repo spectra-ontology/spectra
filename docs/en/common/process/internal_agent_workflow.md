@@ -202,7 +202,7 @@ build TDocs, meeting reports, CRs, and email by type in new source/data and empt
 | CR | Select an official pack with `--cr-pack WG:Release:HTTPS_URL`. Builds the document KG from actual CR cover information for that WG and Release, and the VDB from the body. Check TS clause modification and impact relationships, WorkItems, and final judgments in a full build with the required prerequisite evidence. |
 | Email | Select messages with `--mail-message WG:archive_code:msg_id`. Builds an email-only (E-only) KG and VDB from the selected message bodies, senders, and thread metadata. The TDoc graph (D) remains empty; check partial-thread context within the selected messages. |
 
-The CQs dedicated to selected materials compare actual source/body SHAs with stored KG data and vectors for the selected scope.
+Check the integrity of the downloaded sources, then use material-specific CQs to verify the graph, vectors, and search results for the selected scope.
 Whole-WG builds retain the existing gates and CQs requiring complete inputs and prerequisite relationships.
 Follow installation guide Section 5.2 for each selection's preview, resource limits, and execution commands.
 
@@ -292,7 +292,9 @@ and resumption after a resource stop. State when total usage has not been measur
    [exit code and JSON interpretation criteria](internal_install_guide.md#preview-results).
    Retain the same scope, profile, and resource options for preview, preparation/planning, and execution. If the tool opens a new shell
    for each call, supply all options in each call rather than relying on Bash arrays. For actual execution,
-   use the `next installation command` printed in the plan.
+   use the `next installation command` printed in the plan. For a first bounded TDoc build on a PC, keep
+   `--until bounded.meetings.urls` in both commands. Review the [file list](internal_install_guide.md#bounded-tdocs)
+   and resource limits before downloading documents.
 4. **Check the command's own exit code and all required output.** Truncating output with a command such as `command | head`
    can show only the final pipeline command's success or conceal an interrupted run. Inspect
    all preview JSON fields. For long installation and collection logs, inspect the failed stage's error and the progress summary below.
@@ -411,7 +413,8 @@ while preserving the initial scope. Prepare additions or changes to specificatio
 in new source/data and isolated DB environments.
 When expanding scope, recheck the plan for additional materials, prerequisites, and resource limits;
 do not continue by overwriting the existing scope.
-For resumption after failure, follow installation guide Section 8 to check input/output identifiers and the actual failed `stage@WG`.
+After a failure, follow [installation guide Section 8](internal_install_guide.md#retry-work-build) to check input and output identifiers
+and the failed `stage@WG` in `--status`. Keep the original `--until` when retrying a partial run.
 Technical decisions about changes to classes (item types), properties, relationships, cardinality constraints, CQs, and gates
 follow the delegated scope in [AGENTS.md §3.1](../../reference/AGENTS.md). The agent compares source documents, current contracts, code,
 and measurements to make the decision and records its reason and impact. Align related criteria, implementation, outputs, and documents,
@@ -430,7 +433,7 @@ temporary downloads, scripts, and intermediate logs created during the task, and
 ```text
 Goal / selected WGs, meetings, specifications, and Releases:
 Current work root / installation Python / scope, state, and result paths:
-Actual PROFILE_ARGS and RESOURCE_ARGS / resource-budget checkpoint path:
+Actual PROFILE_ARGS and RESOURCE_ARGS / --until for a partial run / resource-budget checkpoint path:
 Actual loaded editions / embedding profile and collection:
 If queries across multiple builds were used, personal configuration path and build IDs used:
 Services used / Windows and WSL memory and pressure / last batch scope and observations:

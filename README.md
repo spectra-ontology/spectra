@@ -117,7 +117,7 @@ actually selected, downloaded, and indexed.
 
 | If you need… | Start with… |
 |---|---|
-| A specification or technical report | A TS or TR and one release per document. Selected TS and TR can be combined. |
+| A specification or technical report | One release per TS or TR. Use `--document` to combine specific documents and releases. |
 | Contributions presented at a meeting | One exact TDoc meeting folder. A single folder can contain thousands of documents. |
 | Meeting decisions | The final meeting report and its official listing, rather than all contribution files. |
 | Change requests | A CR pack filtered by working group and release. |
@@ -128,7 +128,7 @@ This preview selects just **RAN1 TS 38.214 Release 18**.
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
   --preview --profile cpu --build-mode bounded --scope RAN1 \
-  --document RAN1:TS:38.214:18 \
+  --data-kind TS --spec RAN1:38.214 --release 18 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 

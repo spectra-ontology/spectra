@@ -34,7 +34,7 @@ The table describes the implemented search, format checks, and prompt generation
 | `board_semantic_probe.py` | Records query embedding and vector search probes under the collection declaration |
 | `board_workspace.py` | Queries configured builds, databases, and collections read-only. Separates declared scope and model from database observations and runs search, text retrieval, and source element location checks in each build's environment. [Usage](../../../../common/process/internal_user_manual.md#workspace-queries) |
 | `board_write_retrieval_log.py` | Records body text, hashes, and declared search parameters from input JSON. Unknown search parameters remain null with a reason. `--reference-receipt` references matching past run metadata with original path, size, hash, and JSON pointer, checking values, types, and key order |
-| `probe_entity_partitions.py` | Queries four identifier fields in `ran{wg}_*` collections for the chosen WGs. Counts are scoped to the first matching page |
+| `probe_entity_partitions.py` | Queries four identifier fields in `ran{wg}_*` collections for the selected WG. Counts are scoped to the first matching page |
 | `complete_grounding_fullbody.py` | Compares citation spans in the ledger with bodies retrieved by the audit module and adds bodies to the log as needed. Body completeness, authority, and semantic support still require review |
 | `glossary_check.py` | Checks lexical overlap with retrieval log strings. Existence, standard definition, and semantic support for a term are separate checks |
 | `audit_answer.py` | Runs automated checks for the 27 applied answer rules (1, 3–6, 8, 9, 13, 14, 16–26, 28–30, 32–35). See `docs/capability/answer/flywheel/lessons/rule_registry.yaml` for rule-to-lesson mapping |
@@ -86,6 +86,9 @@ W=scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py
   --web-receipts "$D/web_receipts.json"
 ```
 
+Requests and results are matched by `name`. Use a distinct name for each probe in the batch,
+including repeated queries with different settings. Keep all hits for one probe in its `hits` array.
+
 `--chunks` stores source text and its hash, preserving any previous answer seal. Use these four
 options with `--chunks` or separately with `--log` on an existing log. Regeneration records accumulate.
 For other entries, supply the complete set for each key you want to replace. Other keys stay intact.
@@ -100,8 +103,9 @@ For other entries, supply the complete set for each key you want to replace. Oth
 For a regenerated answer, use the first field from `sha256sum "$C/01_spectra_answer.md"` in the new record.
 Append it with `"$PY" -B "$W" --log "$C/retrieval_log.json" --regenerations "$D/regen.json"`.
 After [audit](../../../../capability/answer/flywheel/process/audit-tools.md#answer-audit-checks) and independent review,
-seal the final answer separately. Only this command writes `provenance.answer_sha256` and the seal time.
-Run the audit again to check the recorded hash.
+record `provenance.answer_sha256` and the timestamp with the command below. For a regenerated
+answer, even the first seal checks the latest regeneration hash and probe names against the
+answer and retrieval log. Rerun the audit to verify the recorded hash.
 
 ```bash
 "$PY" -B "$W" --log "$C/retrieval_log.json" --seal-answer

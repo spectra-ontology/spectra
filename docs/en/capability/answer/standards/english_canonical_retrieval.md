@@ -13,18 +13,15 @@ The indexed corpus is primarily English in these retrieval paths (spec, CR, TDoc
 
 **How the encoder policy changed.** The original version of this policy was based on an English-only encoder. The encoder declared in `embedding_registry` was trained on multiple languages. The earlier remeasurement in §1.2 found that English queries ranked the expected clauses higher in more cases, so the query-language policy was retained.
 
-For a question in Korean or any other non-English language, the answer session **first translates the search intent into English**. It uses that English form throughout retrieval and context building. It returns to the user's language **when composing the final answer**.
+For a question in Korean or any other non-English language, the answer session **first translates the search intent into English**. It uses that English form throughout retrieval and context building. **Write the final answer in the language the user requests.** If unspecified, use the question's language (§0.0).
 
 ```
 Question in any language
   └─▶ Express its search intent in canonical English  ← active Claude Code or Codex session (AGENTS.md §1.2)
         └─▶ Qdrant semantic search and Neo4j structured queries (English)
               └─▶ Retrieval context (English)
-                    └─▶ Compose the answer
-                          └─▶ Write the output in the language of the question (§0.1)
+                    └─▶ Answer in the requested language, or the question's language if unspecified
 ```
-
-**Search in English. Write the answer in the language of the question (§0.1).**
 
 ### 1.1 Why use canonical English
 

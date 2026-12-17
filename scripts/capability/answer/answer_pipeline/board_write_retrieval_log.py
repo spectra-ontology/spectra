@@ -32,7 +32,7 @@ LLM 호출 없이 파일 기록만 수행한다.
 --dry-run으로 변경 계획을 먼저 확인할 수 있다. 원본 실행 기록은 그대로 유지한다."""
 from __future__ import annotations
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 
 import argparse
 import hashlib
@@ -544,17 +544,31 @@ def resolve_search_param(spec_rec, arg_names: tuple, params) -> tuple:
                   + " 에 입력값·기본값 없음 — 값 미상")
 
 
-def build_probe_records(results: list, specs: list) -> tuple:
-    """검색 파라미터를 추가한 probe 레코드와 입력 spec에서 찾지 못한 이름을 반환한다."""
-    params = _driver_search_params()
-    by_name = {s.get("name"): s for s in (specs or []) if isinstance(s, dict) and s.get("name")}
-    rows, unmatched = [], []
-    for res in results:
-        if not isinstance(res, dict):
+def _probe_rows(records: list, source: str):
+    """이름은 한 요청을 식별한다. 해당 요청의 여러 hit는 한 행에 보존한다."""
+    seen = set()
+    for row in records:
+        if not isinstance(row, dict):
             continue
-        spec_rec = by_name.get(res.get("name"))
+        name = row.get("name")
+        if not _nonblank(name):
+            yield None, row
+            continue
+        if name in seen:
+            raise ValueError(f"{source}에 중복 probe 이름 {name!r} — 요청마다 다른 이름을 지정하세요")
+        seen.add(name)
+        yield name, row
+
+
+def build_probe_records(results: list, specs: list) -> tuple:
+    """요청과 결과를 고유한 이름으로 연결하고 spec에서 찾지 못한 이름도 반환한다."""
+    by_name = {name: spec for name, spec in _probe_rows(specs or [], "--probes") if name}
+    params = _driver_search_params()
+    rows, unmatched = [], []
+    for name, res in _probe_rows(results, "--probe-results"):
+        spec_rec = by_name.get(name)
         if spec_rec is None:
-            unmatched.append(res.get("name"))
+            unmatched.append(name)
         limit, lsrc = resolve_search_param(spec_rec, PROBE_LIMIT_ARGS, params)
         thr, tsrc = resolve_search_param(spec_rec, PROBE_THRESHOLD_ARGS, params)
         # spec 을 못 받았는데 값이 잡혔다면 그것은 드라이버 기본값일 뿐 호출별 지정값이 아니다.
@@ -607,43 +621,43 @@ def _probe_names(log: dict) -> set:
             if isinstance(row, dict) and _nonblank(row.get("name"))}
 
 
-def refuse_unrecorded_rebind(existing: dict, new_hash) -> None:
-    """기존 답변 해시 변경에 대응하는 재생성 기록이 있는지 확인한다.
+def _has_regeneration_history(log: dict, prov: dict) -> bool:
+    return any(holder.get(key) for holder in (log, prov) for key in REGEN_RECORD_KEYS)
 
-    현재 답변에 해당하는 최신 재생성 기록의 probe 이름을 최종 조회 기록과 대조한다.
-    기존 봉인과 해시가 다르면 감사 리더도 재생성 후 해시를 확인해야 한다."""
-    prov = existing.get("provenance") if isinstance(existing, dict) else None
+
+def _check_regeneration_probes(event: dict, recorded: set) -> None:
+    names = event.get("reprobed")
+    if not _nonblank(event.get("reason")) or not _names(names) or not set(names) <= recorded:
+        raise ValueError("reason과 조회 기록에 있는 probe 이름 목록 reprobed가 필요합니다")
+
+
+def refuse_unrecorded_rebind(existing: dict, new_hash: str | None) -> None:
+    """첫 봉인과 본문 변경은 최신 재생성 기록에 대조하고 기존 봉인은 보존한다."""
+    prov = existing.get("provenance")
     prov = prov if isinstance(prov, dict) else {}
     prior = prov.get("answer_sha256")
+    prior = prior.strip().lower() if _nonblank(prior) else None
+    if not _has_regeneration_history(existing, prov):
+        if prior and new_hash and prior != new_hash.lower():
+            raise SystemExit("기존 answer_sha256과 본문이 다릅니다. 재생성 후 --regenerations로 기록하세요")
+        return
     if not new_hash:
-        return
-    # probe 목록이 없는 구형 로그는 종전처럼 리더의 해시 판정을 따른다.
-    if "probes" in existing or "discovery_probes" in existing:
-        events = existing.get("regenerations", [])
-        for event in reversed(events if isinstance(events, list) else [events]):
-            if (isinstance(event, dict) and "reprobed" in event
-                    and str(event.get("answer_sha256_after")).lower() == new_hash.lower()):
-                names = event["reprobed"]
-                if not _names(names) or not set(names) <= _probe_names(existing):
-                    raise SystemExit("현재 답변의 재생성 기록에 있는 probe를 조회 기록에서 확인하세요")
-                break
-    if not (isinstance(prior, str) and prior.strip()):
-        return
-    prior = prior.strip().lower()
-    if prior == new_hash.lower():
-        return
-    aa = _sibling_module("audit_answer")
-    declared = getattr(aa, "_regen_declared_hashes", None)
-    if declared is None:
-        raise SystemExit("기존 answer_sha256 과 다른 해시를 적으려 하지만 리더(audit_answer)를 읽지 "
-                         "못해 재생성 레코드를 대조할 수 없다. 쓰지 않는다.")
-    if new_hash.lower() in declared(existing, prov):
-        return
-    raise SystemExit(
-        f"거부: 기존 answer_sha256 {prior[:12]}… 과 현재 본문 {new_hash[:12]}… 이 다르고, 이 해시를 "
-        f"재생성 후 해시로 선언한 재생성 레코드가 없다. 기록 없는 변경은 손보수이며(Rule 35(c)), "
-        f"해시를 다시 적으면 R50 이 그 변경을 볼 수 없게 된다. 재생성했다면 `regenerations` 항목에 "
-        f"사유 · 다시 돌린 probe 와 `answer_sha256_after` 를 남긴 뒤 다시 실행한다.")
+        raise SystemExit("재생성 기록과 대조할 답변 원본을 확인하세요 (--answer)")
+    latest = getattr(_sibling_module("audit_answer"), "_latest_regeneration", None)
+    if latest is None:
+        raise SystemExit("감사 리더(audit_answer)를 읽지 못해 재생성 기록을 대조할 수 없습니다")
+    event, after = latest(existing, prov)
+    if new_hash.lower() != after:
+        if prior == new_hash.lower():
+            return
+        raise SystemExit("최신 재생성 기록의 answer_sha256_after와 본문을 확인하세요. "
+                         "재생성 후 --regenerations로 새 기록을 추가하세요")
+    # probe 목록이 없는 구형 봉인 원장은 리더의 해시 판정을 따른다.
+    if not prior or "probes" in existing or "discovery_probes" in existing:
+        try:
+            _check_regeneration_probes(event, _probe_names(existing))
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
 
 
 def seal_answer(log_path: Path, explicit, dry_run: bool, workflow_dirs=()) -> int:
@@ -811,15 +825,15 @@ def _append_regenerations(value, log: dict, actual_hash: str | None) -> list:
     if not isinstance(prior, (dict, list)):
         raise ValueError("기존 regenerations 이력의 형식을 확인하세요")
     history = list(prior) if isinstance(prior, list) else [prior]
-    for row in _records(value, {"reason", "reprobed", "answer_sha256_after"}):
+    rows = _records(value, {"reason", "reprobed", "answer_sha256_after"})
+    for row in rows:
         digest = row.get("answer_sha256_after")
-        if (not _nonblank(row.get("reason")) or not _names(row.get("reprobed"))
-                or not set(row["reprobed"]) <= recorded):
-            raise ValueError("reason과 조회 기록에 있는 probe 이름 목록 reprobed가 필요합니다")
+        _check_regeneration_probes(row, recorded)
         if not isinstance(digest, str) or digest.lower() != actual_hash:
             raise ValueError("answer_sha256_after에 현재 답변 원본 바이트의 SHA256만 지정하세요")
-        if row not in history:
-            history.append(row)
+    # 같은 입력의 즉시 재시도만 합친다. 중간에 다른 세대가 있다면 새 기록이다.
+    if history[-len(rows):] != rows:
+        history.extend(rows)
     return history
 
 
@@ -1011,14 +1025,17 @@ def main() -> int:
     probe_rows, unmatched = [], []
     if args.probe_results:
         specs = load_json_list(args.probes, ("probes", "queries")) if args.probes else []
-        probe_rows, unmatched = build_probe_records(
-            load_json_list(args.probe_results, ("probes", "results")), specs)
+        try:
+            probe_rows, unmatched = build_probe_records(
+                load_json_list(args.probe_results, ("probes", "results")), specs)
+        except ValueError as exc:
+            ap.error(str(exc))
 
     prior = existing.get("provenance") or {}
     if not isinstance(prior, dict):
         ap.error("provenance는 JSON 객체여야 합니다")
     check_hash = bool(prior.get("answer_sha256") or args.regenerations
-                      or (probe_rows and existing.get("regenerations")))
+                      or _has_regeneration_history(existing, prior))
     answer_path = None
     if args.web_receipts or check_hash:
         answer_path, _ = resolve_answer_path(log_path, args.answer, prior)

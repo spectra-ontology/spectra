@@ -97,14 +97,14 @@ See the `prepare_scope.py` docstring for selection syntax and application rules.
 
 Use a separate run to select TDocs, either by a meeting-number range such as `--scope RAN1:120-121` or by exact folder with `--meeting WG:FOLDER`. The numeric range can include bis or electronic meetings with the same number. Check actual folder names, including `-e`, `_e`, and bis variants, in the preview. A selected TR build extracts the title, Release, and other document KG fields from the verified original, and indexes body text in the VDB. Chunks include clause text, table cells, captions, and linear equation text handled by the existing parser. Inspect figures against the original images. Impact, WorkItem, and decision assessments follow the separate evidence and approval path for a full build. Start with a new source copy and an independent empty DB environment. Compare the conditions selected, scope manifest, original files, and derived files together. See [section 5.2 of the installation guide](../../../../common/process/internal_install_guide.md#52-select-the-data-for-your-work) for supported scope and prerequisites by RAN WG.
 
-For a first meeting build on a personal PC, set `SCOPE_ARGS` and `RESOURCE_ARGS` as described in the installation guide. Then run through list generation and check how many files will actually be downloaded. This checks packages, the pinned model, and the local environment, then stops before fetching the meetings' original files.
+For a first TDoc build on a personal PC, set `PROFILE_ARGS`, `SCOPE_ARGS`, and `RESOURCE_ARGS` as described in the installation guide. Then run through list generation and check how many files will actually be downloaded. This checks packages, the pinned model, and the local environment, then stops before fetching the meetings' original files.
 
 ```bash
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu \
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" \
   "${SCOPE_ARGS[@]}" "${RESOURCE_ARGS[@]}" --until bounded.meetings.urls
 ```
 
-After reviewing the list, remove only `--until bounded.meetings.urls` from the command and continue with the same profile, scope, and resource limits. To add meetings to a completed TDoc build, use the dedicated runner in the [update guide](../../../../common/process/internal_update_guide.md#14-add-meetings-to-a-bounded-meeting-tdoc-build). `--status` also displays the committed generation and current stage of the meeting update.
+If list generation stops early, keep the original `--until` and retry as described in [§8 of the installation guide](../../../../common/process/internal_install_guide.md#retry-work-build). Once the list is ready, check the count and resource limits. To fetch the originals, remove only `--until bounded.meetings.urls` from the command above. To add meetings to a completed TDoc build, use the dedicated runner in the [update guide](../../../../common/process/internal_update_guide.md#14-add-meetings-to-a-bounded-meeting-tdoc-build). `--status` also displays the committed generation and current stage of the meeting update.
 
 Use meeting-number ranges for partial download and parsing checks as well. When there are CQs for a meeting-data path, the runner compares the meetings referenced by `Meeting` and `AgendaItem` with the initial list. If a required meeting is missing, it stops before executing stages or accessing the network or databases. For example, `RAN1:110-120` excludes #121, which is required by three existing CQs. Use the runner's `--from` and `--until` to process through an earlier stage before those CQs. The plan identifies the affected questions. After the meeting list is prepared, verify actual originals, identities, and CQ judgments with the original checks for each stage.
 
@@ -123,7 +123,7 @@ Pandoc is required for the RAN1 and RAN4 Phase 2 report parsers to handle equati
 |---|---|
 | `--execute` | Executes stages. The default mode only displays the plan |
 | `--status` | Shows a short summary of saved run and download records without running stages, using the network or DBs, or writing files |
-| `--check-scope` | Checks required meetings for selected CQs in read-only mode. It does not access the model, DBs, or runtime state or write files. Use it separately from `--execute` |
+| `--check-scope` | Checks required meetings for selected CQs in read-only mode. With `--retry-step`, it also reads the saved stop stage. It does not access the model or DBs. Use it separately from `--execute` |
 | `--wg RAN1` | Runs the specified WG. Repeat to select multiple WGs. Shared stages are always included. WGs outside the saved scope are rejected |
 | `--from <stage>` and `--until <stage>` | Select a range of stages |
 | `--allow-open` | Allows execution of stages with unresolved `open` items |
@@ -151,7 +151,9 @@ If the conversation is summarized or the command tool exits, separately check wh
 
 A range with `--from` after `--until` is rejected before execution. One lock covers preparation through build, including when scope setup is called on its own. Older state files are not automatically resumed because they cannot prove runtime identity. When a stage finishes normally, verify file hashes and DB checkpoints for the selected partition. If a later stage updates the same file, the stored hash from the most recent writer is the reference.
 
-For failed or in-progress steps, explicitly pass `--retry-step stage@WG`. If a forced shutdown leaves files or databases different from the last checkpoint, automatic retry is refused. DB checks read the store ID, labels and counts, and collection settings and counts. This checkpoint covers storage identity, schema, and counts. Use a separate content comparison to detect changes to text or vectors that leave counts unchanged. File hashing time for initial runs and resumes grows with the amount of data in the selected partition. For meeting downloads, the runner rechecks lengths and hashes of completed files and skips transferring verified matches. Verification still takes time when only incomplete files are downloaded. Check the recorded HTTP status, timeout, or other reason for failure before resuming.
+Retry a failed or interrupted step with `--retry-step stage@WG` in the original working directory using the original code version. The runner automatically uses the `--until` shown by `--status` and rejects a different value. If no stop stage was recorded, pass the original `--until` explicitly. Keep any `--wg` and `--from` filters you set when calling `run_bootstrap.py` directly.
+
+If a forced shutdown leaves files or databases different from the last checkpoint, automatic retry is refused. DB checks read the store ID, labels and counts, and collection settings and counts. This checkpoint covers storage identity, schema, and counts. Use a separate content comparison to detect changes to text or vectors that leave counts unchanged. File hashing time for initial runs and resumes grows with the amount of data in the selected partition. For meeting downloads, the runner rechecks lengths and hashes of completed files and skips transferring verified matches. Verification still takes time when only incomplete files are downloaded. Check the recorded HTTP status, timeout, or other reason for failure before resuming.
 
 Input and output checks verify file contents and the actual paths inside the repository. They check every component of file paths and their parent directories, and use the same validation for generated output roots.
 

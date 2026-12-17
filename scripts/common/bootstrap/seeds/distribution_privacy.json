@@ -253,7 +253,7 @@
     {
       "path": "docs/capability/answer/flywheel/lessons/taxonomy.yaml",
       "input_sha256": "2f86d0e530115df7f79d01bbbfb91f82b52be683bd383a9b99927e4f8732181c",
-      "output_sha256": "a9275115dd894f5e15451c4d631e1e4b14c034cb2d493fae0d6a451ad0f6e400",
+      "output_sha256": "a7d93bc630416be19c063106518d21aa514021f08caa481290eb3ddb9527a4c1",
       "rules": [
         {
           "path": "docs/capability/answer/flywheel/lessons/taxonomy.yaml",
@@ -341,6 +341,14 @@
           "line_count": 1,
           "sha256": "ae3b14dbf1ae9937fa91ec7586a944980ad8f8ea0fac5e8d5a66a4445805e8d6",
           "replacement": "    introduced_in: \"cycle-35: 파이프라인 산출물의 사후 손보수를 검사하는 규칙. CLAUDE.md §0.6 및 system_prompt.md의 재생성 절차와 함께 check_answer_hand_patch(BLOCKING 'HAND-PATCH')를 적용한다.\"\n",
+          "detect_reintroduction": true
+        },
+        {
+          "path": "docs/capability/answer/flywheel/lessons/taxonomy.yaml",
+          "start_line": 1361,
+          "line_count": 2,
+          "sha256": "a5b6de47d0d6f9d197878b6acc802ffb51dafcb17311b976fb38d455264eff1e",
+          "replacement": "      - \"최신 재생성 기록의 사유·재실행 probe 이름·새 답변 해시 확인\"\n    fix_approach: \"재생성한 답변은 첫 봉인 때도 최신 재생성 기록의 해시와 probe 이름을 현재 본문 및 조회 기록과 대조한다. R50의 check_answer_hand_patch는 등록된 evidence workflow를 검증한 뒤 파일 해시를 provenance.answer_sha256과 대조한다. 일치하면 통과한다. 불일치하면 최신 재생성 기록의 해시와 일치할 때만 통과한다. 재생성 기록이 없거나 최신 해시도 다르면 차단한다. 봉인 해시가 없거나 파일을 읽을 수 없을 때, 또는 불일치 판정에 필요한 최신 재생성 기록에 해시가 빠졌을 때는 unknown으로 분류한다.\"\n",
           "detect_reintroduction": true
         }
       ],

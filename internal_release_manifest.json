@@ -1,6 +1,6 @@
 {
   "state": "local_source_candidate",
-  "measured_at": "2026-12-17T00:49:11.569451+00:00",
+  "measured_at": "2026-12-17T06:33:46.927608+00:00",
   "policy": {
     "roots": [
       "scripts/common",
@@ -168,8 +168,8 @@
     },
     {
       "path": ".claude/skills/spectra-answer/SKILL.md",
-      "bytes": 28423,
-      "sha256": "c18a4dd94e0b1717da1fd9d94cf2de3157040482667055dc94a4be90e82255f6",
+      "bytes": 28864,
+      "sha256": "31edc2b60e80b5f3bf3ecb9c883bfbb68ebde87041fc70b2b9617edc8b6fc937",
       "in_source_index": true
     },
     {
@@ -246,14 +246,14 @@
     },
     {
       "path": "docs/capability/answer/flywheel/lessons/taxonomy.yaml",
-      "bytes": 164612,
-      "sha256": "a9275115dd894f5e15451c4d631e1e4b14c034cb2d493fae0d6a451ad0f6e400",
+      "bytes": 164721,
+      "sha256": "a7d93bc630416be19c063106518d21aa514021f08caa481290eb3ddb9527a4c1",
       "in_source_index": true
     },
     {
       "path": "docs/capability/answer/flywheel/process/audit-tools.md",
-      "bytes": 12381,
-      "sha256": "f5e089874dd8c78ebf1b2ea359aed5a07d10b3c09887354d2a097f902e7baa02",
+      "bytes": 12492,
+      "sha256": "f47e25cfb1fe3ebda9ca4a21ae53ce0f97089cbbe44fe4ddb2cd9df67f86b648",
       "in_source_index": true
     },
     {
@@ -342,8 +342,8 @@
     },
     {
       "path": "docs/capability/answer/standards/english_canonical_retrieval.md",
-      "bytes": 10093,
-      "sha256": "34224a45660a8d8a81ee9a4718cf85d2e91e011b08844a29e2b672dad1985519",
+      "bytes": 9961,
+      "sha256": "c2261aaaca77ff14701aadfa7b6fcefc88ff490b6dbb6cf8049e51c3ac66acd9",
       "in_source_index": true
     },
     {
@@ -552,8 +552,8 @@
     },
     {
       "path": "docs/common/process/internal_agent_workflow.md",
-      "bytes": 47547,
-      "sha256": "dd09673662d22e3833561763c5372d4a822b2ad31b6c5e75cdb14c70623fa8f1",
+      "bytes": 47948,
+      "sha256": "d99df66252ad1fa88fc8969987c2df055980f4c31a059e2a5bed4695b26c2d0e",
       "in_source_index": true
     },
     {
@@ -564,20 +564,20 @@
     },
     {
       "path": "docs/common/process/internal_components.md",
-      "bytes": 23383,
-      "sha256": "8627ba2a79e43968c01250c7bad3fbb5f74aafb03ff31bad8ba6fa08f0c8645d",
+      "bytes": 24035,
+      "sha256": "556374a1e99f2343ccc449aa924516d1d29cd30bda81b727c0d08664fceab38d",
       "in_source_index": true
     },
     {
       "path": "docs/common/process/internal_deployment_readiness.md",
-      "bytes": 18955,
-      "sha256": "2af313c0c01ca6f8af617a12570109f2c44b3a7c1697e57f6279ec37ff0552d8",
+      "bytes": 20690,
+      "sha256": "b00221da119d5a1624910404bf0cd7569149c56516600d8e73c07570ee929d33",
       "in_source_index": true
     },
     {
       "path": "docs/common/process/internal_distribution_guide.md",
-      "bytes": 27618,
-      "sha256": "2028f163c7dffa43c33b812acb96310147a945f228cbbb17587b08be94bf0b7a",
+      "bytes": 27265,
+      "sha256": "368f90cf72cab8640d556e8a5c28fbb6fa31b6e48c808d61b2de71cef9ea23c1",
       "in_source_index": true
     },
     {
@@ -588,8 +588,8 @@
     },
     {
       "path": "docs/common/process/internal_install_guide.md",
-      "bytes": 160069,
-      "sha256": "483b5b07a34e8fc9126423eab5fa24670fb9ba5708d01a86d83978c5e7b4276d",
+      "bytes": 162710,
+      "sha256": "1d37c67293780f839320c7c3196f95016a26926e3ee94e74e4b00241de7bb568",
       "in_source_index": true
     },
     {
@@ -612,8 +612,8 @@
     },
     {
       "path": "docs/common/process/internal_user_manual.md",
-      "bytes": 63885,
-      "sha256": "39c19e4088d7235033e0e60b50a20f6fe6e202513d719cc465fc046d96cb1402",
+      "bytes": 64044,
+      "sha256": "c62b6f984bee0635b769c4e297994015793849db64bdb363b04ba6c0687d51e6",
       "in_source_index": true
     },
     {
@@ -714,8 +714,8 @@
     },
     {
       "path": "docs/en/capability/answer/flywheel/process/audit-tools.md",
-      "bytes": 12899,
-      "sha256": "cf33ae5468dd74de861d84307b966598c77c18aa7860ba75bad2582c53c6f782",
+      "bytes": 12978,
+      "sha256": "a8b235c53c05be16143d558d016d0d862b6f0da891a88e255669fbf920fba143",
       "in_source_index": true
     },
     {
@@ -798,8 +798,8 @@
     },
     {
       "path": "docs/en/capability/answer/standards/english_canonical_retrieval.md",
-      "bytes": 9825,
-      "sha256": "21757a9b3f2ed38013a669cc6bf2ac2c055407b7bd0b909868b659acee982ce1",
+      "bytes": 9751,
+      "sha256": "d1aad752c8444a828e5cc5025c877c97ff87776eec8a9b0c4f2853c31e086b40",
       "in_source_index": true
     },
     {
@@ -912,8 +912,8 @@
     },
     {
       "path": "docs/en/common/process/internal_agent_workflow.md",
-      "bytes": 47469,
-      "sha256": "343aef3bc3a56f2cfc7876ece6b74f2e16f7f6ab045d855708f493c8c035badd",
+      "bytes": 47836,
+      "sha256": "05d6ab5fdf4caf2453891493c09cfb280f94531265d489dae2f6fcb801ca7cf6",
       "in_source_index": true
     },
     {
@@ -924,20 +924,20 @@
     },
     {
       "path": "docs/en/common/process/internal_components.md",
-      "bytes": 23425,
-      "sha256": "ff447bfc0f8582c0f18804b98fd97f06c05a1d6c2fde578b375484c713e23348",
+      "bytes": 23924,
+      "sha256": "e6abefd0cee96a9427c787295381352ca70be0aa091fef4eeed4cafe29f7119a",
       "in_source_index": true
     },
     {
       "path": "docs/en/common/process/internal_deployment_readiness.md",
-      "bytes": 20068,
-      "sha256": "ff256672c199ab12adff24af29958dbc3bd7b9bf9d2dc7f67355caf3dceb7fb8",
+      "bytes": 21452,
+      "sha256": "e17530d4edce6160a786915c9d19ee664be7d3f25f5ebee516bfcaa1d3a91230",
       "in_source_index": true
     },
     {
       "path": "docs/en/common/process/internal_distribution_guide.md",
-      "bytes": 27973,
-      "sha256": "9ede7aaba0f368022f5601dc305922cd1e4ce000d3fa064038436774097b24c7",
+      "bytes": 27548,
+      "sha256": "75aa343ff23b0299d1dcb1e696ded97ed01a2f10a70aa4057abbfc9951ed1e3a",
       "in_source_index": true
     },
     {
@@ -948,8 +948,8 @@
     },
     {
       "path": "docs/en/common/process/internal_install_guide.md",
-      "bytes": 148648,
-      "sha256": "763adb6be8baaeaf340e502d358fd0699f2d06149b94196ba25abf8be972b518",
+      "bytes": 150962,
+      "sha256": "37198787aaaceb34a4734b4c1896c3a5840ed8435ff460206a83d065c6287185",
       "in_source_index": true
     },
     {
@@ -972,8 +972,8 @@
     },
     {
       "path": "docs/en/common/process/internal_user_manual.md",
-      "bytes": 60594,
-      "sha256": "c349a211dcd4d8d0c036bc23ce7566f7e2a6334bcb8c04f474bd978ddb0008de",
+      "bytes": 60760,
+      "sha256": "66ea54097df9508731810ba7a2ae4989a83c494ddcc49f591fb0296710ef8cee",
       "in_source_index": true
     },
     {
@@ -1068,8 +1068,8 @@
     },
     {
       "path": "docs/en/reference/scripts/capability/answer/README.md",
-      "bytes": 11779,
-      "sha256": "59b037cfe02f20965b9a0bff7c954bf68fb42a739651e8d9f614cba7e9e20756",
+      "bytes": 12079,
+      "sha256": "e4f009f1700100e1ea799b325c87cba4b81fa42c262397f4b6a39ece4862ce89",
       "in_source_index": true
     },
     {
@@ -1080,8 +1080,8 @@
     },
     {
       "path": "docs/en/reference/scripts/capability/answer/answer_pipeline/system_prompt.md",
-      "bytes": 211748,
-      "sha256": "5b0ff7da73232dd2d8ba656477629eb552d0b98c2523045cca9e8b14aad5fbc5",
+      "bytes": 211774,
+      "sha256": "e841db71c2578fcb5237c8d837da2b0e9a76fb033c5e53832ce9c791a97aafdb",
       "in_source_index": true
     },
     {
@@ -1098,8 +1098,8 @@
     },
     {
       "path": "docs/en/reference/scripts/common/bootstrap/README.md",
-      "bytes": 30235,
-      "sha256": "56ddda2560190bf97499dbb561f4e919a1589d9a1fec7afa883f0c1e4fb5958f",
+      "bytes": 30785,
+      "sha256": "840dd2a8ddcd46aee15446f9b105064c764057b3dfacd43c59d0109e06ccc3fb",
       "in_source_index": true
     },
     {
@@ -1260,8 +1260,8 @@
     },
     {
       "path": "docs/en/reference/skills/spectra-answer/SKILL.md",
-      "bytes": 27690,
-      "sha256": "ef8f608a1be5a44d45ee816245d02cdcb19617778aca1f06667398f5509e51e0",
+      "bytes": 27807,
+      "sha256": "10476cfccf7b8954d7a8a37c3c8dabd65b3a484dabfc3a6f7c0839b120453e22",
       "in_source_index": true
     },
     {
@@ -6066,8 +6066,8 @@
     },
     {
       "path": "scripts/capability/answer/README.md",
-      "bytes": 12624,
-      "sha256": "5ceaa7cfd57e10c94a9d97e12699a2db86695e91a966c4cd1d315c6e54a35765",
+      "bytes": 12918,
+      "sha256": "88db6564a98370e3794b63bb62fcca48011f86e1ec88540e0657f44dcef63a75",
       "in_source_index": true
     },
     {
@@ -6084,8 +6084,8 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "bytes": 429271,
-      "sha256": "61c8bf6e3a581d98994bb1b2868652773eb5f2452f0081792553eb6415017da2",
+      "bytes": 428260,
+      "sha256": "a1fb871b1fe81df67316af55d00d6a7a8891d321940477d5606844343873cc6a",
       "in_source_index": true
     },
     {
@@ -6096,8 +6096,8 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_semantic_probe.py",
-      "bytes": 8974,
-      "sha256": "c8e19102efbba817b89c55bbfe2b4174e2bdb5b065667d0099f6c77576a61962",
+      "bytes": 9642,
+      "sha256": "b83aa3ec7ccfffeac2d6f199cf324bd2a8e8113183816d62423f471afffd6029",
       "in_source_index": true
     },
     {
@@ -6108,8 +6108,8 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py",
-      "bytes": 60922,
-      "sha256": "24174a81956d33907c1827b4bfc4a332d0e4c9de19d220e855cf8ee4e8fe715e",
+      "bytes": 61164,
+      "sha256": "92b5af0aaf24553cb5f09846d9bec63d324fc2e40824e791e2fa867d49501c1f",
       "in_source_index": true
     },
     {
@@ -6174,8 +6174,8 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/system_prompt.md",
-      "bytes": 216572,
-      "sha256": "2d624fff78a179b7c7f3a8bfe320bf322f8f624ba95299bd0fb3b950652c3eec",
+      "bytes": 216420,
+      "sha256": "79ffedf63c4112bcaa2df1c010ad0d25840654e43b1a105808b5b930f2894c98",
       "in_source_index": true
     },
     {
@@ -6210,8 +6210,8 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "bytes": 55573,
-      "sha256": "1e457f13996fef140d1893cced717a511d386d3aec32f797d746e27c878a7ef3",
+      "bytes": 61870,
+      "sha256": "a24a6c076b1a43c0c9fa703a7f560dfe11e1d3b7f904e1eaa05e39cbbaaf7705",
       "in_source_index": true
     },
     {
@@ -6768,8 +6768,8 @@
     },
     {
       "path": "scripts/common/bootstrap/README.md",
-      "bytes": 32135,
-      "sha256": "f88a2c5ff84b3c7390678d696d96acffa52c5b12492634cf9baf6f7a4a115d3c",
+      "bytes": 32744,
+      "sha256": "345f62a1ecf028b44317844171acaac4fbe53a8fb5e4c104c509fbcfbc0c862f",
       "in_source_index": true
     },
     {
@@ -6822,8 +6822,8 @@
     },
     {
       "path": "scripts/common/bootstrap/bounded_scope.py",
-      "bytes": 29625,
-      "sha256": "153b34a83da379f4ce0578ede6feba7ea32a3858e6873f765ea9224a66901114",
+      "bytes": 29643,
+      "sha256": "489ad4b480c0954f90a735338b6bf7b572ebb24ecd369b2c1a51cbb892548469",
       "in_source_index": true
     },
     {
@@ -6930,8 +6930,8 @@
     },
     {
       "path": "scripts/common/bootstrap/install.sh",
-      "bytes": 23448,
-      "sha256": "891a90f1119de463dce12320f112b9d4a17a5ab3610e58c24bda28b46a002118",
+      "bytes": 23502,
+      "sha256": "70d33332bee11901e8a9d8c684973aaa9b97d9c7f22f690640aba1b5c0a17763",
       "in_source_index": true
     },
     {
@@ -6990,8 +6990,8 @@
     },
     {
       "path": "scripts/common/bootstrap/prepare_internal_release.py",
-      "bytes": 228038,
-      "sha256": "98da2cae91c9242dbce918dd2462ccc142ded54146a674b9e7989a18e566857a",
+      "bytes": 228160,
+      "sha256": "7d8725b963116d9115ee5d0d6721d2fbe49f11731061f0f97d847208ce162f7b",
       "in_source_index": true
     },
     {
@@ -7050,8 +7050,8 @@
     },
     {
       "path": "scripts/common/bootstrap/run_bootstrap.py",
-      "bytes": 52016,
-      "sha256": "112a1f2e6b581597bbd384bb81537c7457d20c8c3a41555204e4d3ebd0c78588",
+      "bytes": 54151,
+      "sha256": "10cc7eab426e97eabcb208be3b84bbfe6baa276987740746a7c420a79c159963",
       "in_source_index": true
     },
     {
@@ -7068,8 +7068,8 @@
     },
     {
       "path": "scripts/common/bootstrap/seeds/distribution_privacy.json",
-      "bytes": 443703,
-      "sha256": "14f52888df4b4132cdec0ba8e0aaa10f4578aba21a207a9cbccab2d3d5be8921",
+      "bytes": 444775,
+      "sha256": "092c29e4cf6271ace25a5097310f007aaf008b125610aa284d32816ccca3df06",
       "in_source_index": true
     },
     {
@@ -7446,8 +7446,8 @@
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "bytes": 70105,
-      "sha256": "9dea2254f64954d186b3942d358d877e7e90567a66c8aebc60249958244b4aaa",
+      "bytes": 74920,
+      "sha256": "9278202326771570f921e3e4eb2bd3f026dd98f64c6f62a0811ccead8563f8ad",
       "in_source_index": true
     },
     {
@@ -7578,8 +7578,8 @@
     },
     {
       "path": "scripts/common/bootstrap/test_install_entrypoint.py",
-      "bytes": 50446,
-      "sha256": "e64a58b35bcee270215bca0ec6f6e0330184b47987572b85e77a6d23d7f49e5f",
+      "bytes": 50636,
+      "sha256": "fbac72300bbb896d541058e946672e496d44b03945d27bbb4e1b72e0886430db",
       "in_source_index": true
     },
     {
@@ -7644,8 +7644,8 @@
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "bytes": 133453,
-      "sha256": "1c3e56741c6daf352a32677a233a1de82a4ebf3548802dfaab614d1879fce603",
+      "bytes": 134291,
+      "sha256": "5343e1d0e76e56c42349726519994cf28cffc0702a1bfb628fdc12036b329f6d",
       "in_source_index": true
     },
     {
@@ -7668,8 +7668,8 @@
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "bytes": 30756,
-      "sha256": "5fd95453da8f5b14044cb21d60990454d2b979137264e5eb3bd3f3bd3cb0c730",
+      "bytes": 31119,
+      "sha256": "535d91ee634b437fc9152817e69a5280ac8046323b7d4ec314f7688ac9f73616",
       "in_source_index": true
     },
     {
@@ -9114,8 +9114,8 @@
     },
     {
       "path": "scripts/common/data-integrity/run_all_integrity_checks.py",
-      "bytes": 51221,
-      "sha256": "f922c9b5135b0ad4c7e211dcd955ff202dad7ad3ed1c40e2063861751b90144e",
+      "bytes": 51306,
+      "sha256": "281079f11c3d633b0a4294341a1e6e51fa3aa296bc96d02509d3ebc4b5fb2b1c",
       "in_source_index": true
     },
     {
@@ -16988,61 +16988,61 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 6707,
+      "line": 6686,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 6911,
+      "line": 6888,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 7075,
+      "line": 7052,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 7129,
+      "line": 7106,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 7423,
+      "line": 7400,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 7433,
+      "line": 7410,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 7691,
+      "line": 7668,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 7695,
+      "line": 7672,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 8002,
+      "line": 7979,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/audit_answer.py",
-      "line": 8019,
+      "line": 7996,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -17054,13 +17054,13 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_semantic_probe.py",
-      "line": 48,
+      "line": 49,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_semantic_probe.py",
-      "line": 180,
+      "line": 190,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -17172,49 +17172,49 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py",
-      "line": 576,
+      "line": 590,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py",
-      "line": 598,
+      "line": 612,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py",
-      "line": 833,
+      "line": 847,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py",
-      "line": 886,
+      "line": 900,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py",
-      "line": 907,
+      "line": 921,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py",
-      "line": 941,
+      "line": 955,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py",
-      "line": 1033,
+      "line": 1050,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py",
-      "line": 1122,
+      "line": 1139,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -17541,145 +17541,91 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 388,
+      "line": 414,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 391,
+      "line": 417,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 423,
+      "line": 449,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 462,
+      "line": 488,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 476,
+      "line": 502,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 490,
+      "line": 510,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 503,
+      "line": 513,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 539,
+      "line": 538,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 614,
+      "line": 556,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 636,
+      "line": 561,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 640,
+      "line": 592,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 644,
+      "line": 605,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 645,
+      "line": 641,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 648,
+      "line": 716,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 654,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 661,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 677,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 686,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 688,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 692,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 706,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 715,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 730,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 739,
+      "line": 738,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -17691,49 +17637,61 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 748,
+      "line": 746,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 754,
+      "line": 747,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 765,
+      "line": 750,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 782,
+      "line": 756,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 800,
+      "line": 763,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 810,
+      "line": 779,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 815,
+      "line": 788,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 816,
+      "line": 790,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 794,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 808,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -17745,76 +17703,148 @@
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 831,
-      "kind": "ambiguous_import",
-      "severity": "review",
-      "dependency": "common"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 831,
-      "kind": "inferred_import_search_path",
-      "severity": "review",
-      "dependency": "common"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 831,
-      "kind": "inferred_import_search_path",
-      "severity": "review",
-      "dependency": "common.atomic_io"
-    },
-    {
-      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 874,
+      "line": 832,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 878,
+      "line": 841,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 881,
+      "line": 844,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 882,
+      "line": 850,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 888,
+      "line": 856,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 898,
+      "line": 867,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 899,
+      "line": 884,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
-      "line": 931,
+      "line": 902,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 912,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 917,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 918,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 919,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
       "line": 933,
+      "kind": "ambiguous_import",
+      "severity": "review",
+      "dependency": "common"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 933,
+      "kind": "inferred_import_search_path",
+      "severity": "review",
+      "dependency": "common"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 933,
+      "kind": "inferred_import_search_path",
+      "severity": "review",
+      "dependency": "common.atomic_io"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 976,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 980,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 983,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 984,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 990,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 1000,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 1001,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 1033,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py",
+      "line": 1035,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -23790,31 +23820,31 @@
     },
     {
       "path": "scripts/common/bootstrap/run_bootstrap.py",
-      "line": 129,
+      "line": 131,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/run_bootstrap.py",
-      "line": 144,
+      "line": 146,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/run_bootstrap.py",
-      "line": 481,
+      "line": 508,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/run_bootstrap.py",
-      "line": 521,
+      "line": 548,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/run_bootstrap.py",
-      "line": 556,
+      "line": 583,
       "kind": "dynamic_command",
       "severity": "review"
     },
@@ -24264,151 +24294,133 @@
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 276,
+      "line": 334,
       "kind": "dynamic_command",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 338,
+      "line": 398,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 346,
+      "line": 406,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 408,
+      "line": 468,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 412,
+      "line": 472,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 538,
+      "line": 598,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 553,
+      "line": 613,
       "kind": "dynamic_command",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 557,
+      "line": 617,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 563,
+      "line": 623,
       "kind": "dynamic_command",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 577,
+      "line": 637,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 582,
+      "line": 642,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 586,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 599,
-      "kind": "dynamic_command",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 605,
-      "kind": "dynamic_command",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 608,
-      "kind": "dynamic_command",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 639,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 644,
+      "line": 646,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
       "line": 659,
+      "kind": "dynamic_command",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
+      "line": 665,
+      "kind": "dynamic_command",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
+      "line": 668,
+      "kind": "dynamic_command",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
+      "line": 699,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 664,
+      "line": 704,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 791,
+      "line": 719,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 809,
+      "line": 724,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 817,
+      "line": 851,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 951,
+      "line": 869,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 957,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 994,
+      "line": 877,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -24420,19 +24432,43 @@
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 1026,
+      "line": 1017,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 1044,
+      "line": 1054,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
-      "line": 1070,
+      "line": 1068,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
+      "line": 1085,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
+      "line": 1100,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
+      "line": 1118,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_bootstrap_runtime.py",
+      "line": 1144,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -25916,43 +25952,43 @@
     },
     {
       "path": "scripts/common/bootstrap/test_install_entrypoint.py",
-      "line": 730,
+      "line": 732,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_install_entrypoint.py",
-      "line": 733,
+      "line": 735,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_install_entrypoint.py",
-      "line": 742,
+      "line": 744,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_install_entrypoint.py",
-      "line": 751,
+      "line": 753,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_install_entrypoint.py",
-      "line": 763,
+      "line": 765,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_install_entrypoint.py",
-      "line": 807,
+      "line": 809,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_install_entrypoint.py",
-      "line": 856,
+      "line": 858,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -27259,31 +27295,25 @@
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1646,
+      "line": 1630,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1656,
+      "line": 1655,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1691,
+      "line": 1665,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1692,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1693,
+      "line": 1700,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -27301,187 +27331,199 @@
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1707,
+      "line": 1710,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1714,
+      "line": 1711,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1724,
+      "line": 1716,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1725,
+      "line": 1723,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1729,
+      "line": 1733,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1735,
+      "line": 1734,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1741,
+      "line": 1738,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1760,
+      "line": 1744,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1761,
+      "line": 1750,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1765,
+      "line": 1769,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1768,
+      "line": 1770,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1788,
+      "line": 1774,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1805,
+      "line": 1777,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
+      "line": 1797,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
+      "line": 1814,
       "kind": "dynamic_command",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1812,
+      "line": 1821,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1818,
+      "line": 1827,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1822,
+      "line": 1831,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1830,
+      "line": 1839,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1834,
+      "line": 1843,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1840,
+      "line": 1849,
       "kind": "dynamic_command",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1850,
+      "line": 1859,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1872,
+      "line": 1881,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1887,
+      "line": 1896,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1928,
+      "line": 1937,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1949,
+      "line": 1958,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1952,
+      "line": 1961,
       "kind": "dynamic_command",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1970,
+      "line": 1979,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1973,
+      "line": 1982,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1974,
+      "line": 1983,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1975,
+      "line": 1984,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1985,
+      "line": 1994,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_prepare_internal_release.py",
-      "line": 1991,
+      "line": 2000,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -28039,19 +28081,13 @@
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 152,
+      "line": 156,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 181,
-      "kind": "dynamic_read",
-      "severity": "review"
-    },
-    {
-      "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 187,
+      "line": 185,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -28063,31 +28099,31 @@
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 194,
+      "line": 195,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 197,
+      "line": 198,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 202,
+      "line": 201,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 209,
+      "line": 206,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 216,
+      "line": 213,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -28105,97 +28141,103 @@
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 238,
+      "line": 228,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 240,
+      "line": 242,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 243,
+      "line": 244,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 261,
+      "line": 247,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 272,
+      "line": 265,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 289,
+      "line": 276,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 292,
+      "line": 293,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 314,
+      "line": 296,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 317,
+      "line": 318,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 333,
+      "line": 321,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 346,
+      "line": 337,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 359,
+      "line": 350,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 365,
+      "line": 363,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 374,
+      "line": 369,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 383,
+      "line": 378,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/bootstrap/test_preview_install.py",
-      "line": 465,
+      "line": 387,
+      "kind": "dynamic_read",
+      "severity": "review"
+    },
+    {
+      "path": "scripts/common/bootstrap/test_preview_install.py",
+      "line": 469,
       "kind": "dynamic_command",
       "severity": "review"
     },
@@ -33449,19 +33491,19 @@
     },
     {
       "path": "scripts/common/data-integrity/run_all_integrity_checks.py",
-      "line": 418,
+      "line": 419,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/data-integrity/run_all_integrity_checks.py",
-      "line": 433,
+      "line": 434,
       "kind": "dynamic_read",
       "severity": "review"
     },
     {
       "path": "scripts/common/data-integrity/run_all_integrity_checks.py",
-      "line": 461,
+      "line": 462,
       "kind": "dynamic_read",
       "severity": "review"
     },
@@ -60207,7 +60249,7 @@
   ],
   "dependencies": {
     "checked": {
-      "document_links": 7590,
+      "document_links": 7601,
       "generated_inputs": 893,
       "stdlib_imports": 17246,
       "declared_external_imports": 1347,
@@ -63908,7 +63950,17 @@
       },
       {
         "source": "docs/common/process/internal_components.md",
+        "target": "docs/en/common/process/internal_components.md",
+        "kind": "document_links"
+      },
+      {
+        "source": "docs/common/process/internal_components.md",
         "target": "docs/tsg/RAN/email/README.md",
+        "kind": "document_links"
+      },
+      {
+        "source": "docs/common/process/internal_components.md",
+        "target": "scripts/common/bootstrap/prepare_internal_release.py",
         "kind": "document_links"
       },
       {
@@ -63973,6 +64025,11 @@
       },
       {
         "source": "docs/common/process/internal_deployment_readiness.md",
+        "target": "docs/en/common/process/internal_deployment_readiness.md",
+        "kind": "document_links"
+      },
+      {
+        "source": "docs/common/process/internal_deployment_readiness.md",
         "target": "docs/tsg/RAN/email/RAN1/phase-0/README.md",
         "kind": "document_links"
       },
@@ -63989,6 +64046,11 @@
       {
         "source": "docs/common/process/internal_deployment_readiness.md",
         "target": "scripts/common/bootstrap/test_download_pinned_model.py",
+        "kind": "document_links"
+      },
+      {
+        "source": "docs/common/process/internal_deployment_readiness.md",
+        "target": "scripts/common/common/local_model.py",
         "kind": "document_links"
       },
       {
@@ -68428,6 +68490,11 @@
       },
       {
         "source": "docs/en/common/process/internal_components.md",
+        "target": "scripts/common/bootstrap/prepare_internal_release.py",
+        "kind": "document_links"
+      },
+      {
+        "source": "docs/en/common/process/internal_components.md",
         "target": "scripts/common/common/local_model.py",
         "kind": "document_links"
       },
@@ -68507,13 +68574,13 @@
         "kind": "document_links"
       },
       {
-        "source": "docs/en/common/process/internal_distribution_guide.md",
-        "target": "docs/common/process/assets/distribution-guide/first-use.en.svg",
+        "source": "docs/en/common/process/internal_deployment_readiness.md",
+        "target": "scripts/common/common/local_model.py",
         "kind": "document_links"
       },
       {
         "source": "docs/en/common/process/internal_distribution_guide.md",
-        "target": "docs/common/process/assets/distribution-guide/first-use.svg",
+        "target": "docs/common/process/assets/distribution-guide/first-use.en.svg",
         "kind": "document_links"
       },
       {
@@ -68524,11 +68591,6 @@
       {
         "source": "docs/en/common/process/internal_distribution_guide.md",
         "target": "docs/common/process/assets/distribution-guide/update-paths.en.svg",
-        "kind": "document_links"
-      },
-      {
-        "source": "docs/en/common/process/internal_distribution_guide.md",
-        "target": "docs/common/process/assets/distribution-guide/update-paths.svg",
         "kind": "document_links"
       },
       {
@@ -124946,7 +125008,7 @@
   "document_link_projection": {
     "schema": 1,
     "kind": "distribution_document_link_projection",
-    "checked_local_links": 7602,
+    "checked_local_links": 7613,
     "changed_links": 0,
     "reasons": {},
     "projected_files": [],
@@ -124963,8 +125025,8 @@
       {
         "source": ".claude/skills/spectra-answer/SKILL.md",
         "path": ".agents/skills/spectra-answer/SKILL.md",
-        "bytes": 28423,
-        "sha256": "c18a4dd94e0b1717da1fd9d94cf2de3157040482667055dc94a4be90e82255f6"
+        "bytes": 28864,
+        "sha256": "31edc2b60e80b5f3bf3ecb9c883bfbb68ebde87041fc70b2b9617edc8b6fc937"
       },
       {
         "source": ".claude/skills/flywheel-cycle/SKILL.md",
@@ -125008,13 +125070,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 10623,
-      "sha256": "b01bb054333a7cbd270ba85a585e59c65212b8e4c9cca10959cf266a6ae6faaf"
+      "bytes": 10651,
+      "sha256": "b9dc0772a90115eea93c7c58b36fdae92bbb2ab35e0b279e1dd656247f87b615"
     },
     {
       "path": "README.ko.md",
-      "bytes": 23487,
-      "sha256": "2a5ff9a5254c43dd34fcc2c39e1876ecc67d4b579b2a5e544c511521bd38a068"
+      "bytes": 23581,
+      "sha256": "8c9a488705498ba32449a28991d643931f51a1836c415e660bb5387b5e1f0357"
     },
     {
       "path": "docs/README.md",
@@ -125163,8 +125225,8 @@
     },
     {
       "path": ".agents/skills/spectra-answer/SKILL.md",
-      "bytes": 28423,
-      "sha256": "c18a4dd94e0b1717da1fd9d94cf2de3157040482667055dc94a4be90e82255f6"
+      "bytes": 28864,
+      "sha256": "31edc2b60e80b5f3bf3ecb9c883bfbb68ebde87041fc70b2b9617edc8b6fc937"
     },
     {
       "path": ".agents/skills/flywheel-cycle/SKILL.md",

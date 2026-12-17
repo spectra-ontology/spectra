@@ -2,6 +2,8 @@
 
 # 사내 실행 구성과 출처·라이선스 안내
 
+[English](../../en/common/process/internal_components.md) · **한국어**
+
 이 문서는 **저장소로 전달하는 소스**, **각 PC에서 준비할 실행 구성요소**, **개인 구축 후
 공유할 파일**을 확인할 때 사용합니다. 설치 명령은 [설치 안내](internal_install_guide.md),
 개인 변경을 유지하며 새 코드를 받는 방법은 [소스 갱신 안내](internal_update_guide.md#7-배포-소스-갱신과-개인-변경을-함께-유지하기)를
@@ -26,14 +28,15 @@
 
 | 바꿀 내용 | 수정할 위치 |
 |---|---|
-| 배포 README·`AGENTS.md`·`CLAUDE.md`·문서 색인 | `scripts/common/bootstrap/prepare_internal_release.py`의 `generated_files()` |
-| 설치·사용·갱신 등 개별 가이드 본문 | `docs/common/process/`의 해당 문서 |
-| 기능별 스킬 | `.claude/skills/`의 해당 `SKILL.md`; 선별기가 Codex용 `.agents/skills/`도 생성 |
+| `README.md`와 `README.ko.md`, `AGENTS.md`, `CLAUDE.md`, 한국어 색인 `docs/README.md` | [소스 선별기](../../../scripts/common/bootstrap/prepare_internal_release.py)의 `generated_files()` 템플릿 |
+| 영어 색인·실행 규칙 번역 | `docs/en/README.md`와 `docs/en/reference/`의 `AGENTS.md`·`CLAUDE.md`를 직접 편집 |
+| 설치·사용·갱신 등 개별 가이드 | `docs/common/process/`와 `docs/en/common/process/`에서 같은 이름의 문서를 함께 편집 |
+| 기능별 스킬 | `.claude/skills/`의 `SKILL.md`와 `docs/en/reference/skills/`의 번역. 선별기가 Codex용 `.agents/skills/`에 실행용 사본을 생성 |
 | 구축 단계·선행 조건·처리 범위 | `scripts/common/bootstrap/stages.yaml`과 해당 실행 코드 |
 | 배포 파일 목록·SHA | 소스 선별기를 다시 실행해 생성한 `internal_release_manifest.json` |
 
-생성 문서는 위 템플릿을 고친 뒤 새 후보에 다시 생성합니다. 이렇게 해야 다음 소스 선별에도
-수정 내용이 유지됩니다. 개별 가이드는 해당 문서를 직접 편집하고 연결된 명령과 함께 확인하세요.
+템플릿을 수정한 뒤 새 후보를 생성하세요. 선별기는 한영 문서의 경로 대응을 검사합니다.
+두 언어의 설명·명령·링크가 일치하는지는 편집한 문서에서 확인하세요.
 
 따로 구축한 자료를 조회할 때는 `board_workspace.py`의 개인 설정에 실행용 코드 루트·Qdrant
 주소·컬렉션 연결을 모읍니다. 이 도구는 범위와 등록 모델의 선언을 현재 DB 조회 결과와 구분하고,
@@ -76,9 +79,11 @@ CQ는 구축한 지식으로 답해야 할 검증 질문입니다. 단계별 CQ�
 | CR 팩(`--cr-pack WG:Release:HTTPS_URL`) | 선택 팩에서 해당 WG·Release의 실제 CR 표지 정보로 문서 KG를, 본문으로 VDB를 구축. TS 절의 수정·영향 관계, WorkItem·최종 판정은 해당 선행 근거를 갖춘 전체 구축에서 확인 |
 | 이메일 메시지(`--mail-message WG:archive_code:msg_id`) | 선택 메시지의 본문·발신자·스레드 메타데이터와 메일 전용(E-only) KG·VDB. TDoc 그래프(D)는 빈 상태로 유지하며 부분 스레드의 맥락은 선택 메시지 범위에서 확인 |
 
-제한 구축은 원래 파서·적재기를 사용하고, 선택 자료 전용 CQ로 원문·본문 SHA와 실제 KG·벡터를
-대조합니다. 전체 WG 구축은 기존 gate와 전체 입력·선행 관계를 요구하는 CQ를 그대로
-사용합니다. TDoc의 추가 회의는 [전용 추가 절차](internal_update_guide.md#14-회의tdoc-선택-구축에-다음-회의를-추가하기)를
+제한 구축에서는 원래 파서·적재기를 사용하고, 선택 자료별 CQ로 KG·벡터와 로컬 검색 결과를
+확인합니다. 최종 회의록·CR·메일에서는 저장된 벡터로 계산한 코사인 유사도 순위와
+검색 결과를 대조합니다. 검색 관련성 평가는 별도입니다. 전체 WG 구축에서는 전체 자료와
+선행 관계를 요구하는 기존 gate와 CQ를 사용합니다.
+TDoc의 추가 회의는 [전용 추가 절차](internal_update_guide.md#14-회의tdoc-선택-구축에-다음-회의를-추가하기)를
 따릅니다. TS/TR의 새 규격·Release와 회의록·CR·이메일의 새 선택 자료는 새 독립 환경에 구축합니다.
 실행 명령과 자원 한도는 설치 안내 5.2절에서 확인합니다.
 
@@ -148,7 +153,7 @@ TDoc 한 건 선택, 답변용 카탈로그의 항목 추출도 합성 입력으
 | TS·CR·TR VDB(Phase 7·8·9) | 표 셀과 판독 가능한 수식을 포함한 본문 텍스트. CR 본문은 삭제된 부분도 변경 표시와 함께 보존합니다. | 표의 텍스트 표현과 원래 배치를 구분하고, 이미지 안에만 있는 정보는 원본에서 확인합니다. |
 | 회의 보고서 Phase 2 | 표 HTML, 그림 파일·캡션 등 WG별 추출 결과. RAN1·RAN2·RAN4는 변환 가능한 수식의 LaTeX도 생성합니다. | RAN3·RAN5 보고서의 수식 자리는 `[EQUATION]` 자리표시자와 원본으로 확인합니다. 차트 XML·도형 XML은 원본과 함께 읽을 자료이며 독립된 렌더링 결과와 구분합니다. |
 | TDoc Phase 6 | 본문 청크, 표 HTML과 색인, 그림 파일과 색인, 보강 단계의 수식 목록 | 검색 hit의 문서·회의 식별자로 로컬 문서 폴더를 찾고, 아래 색인에서 필요한 파일을 선택합니다. |
-| 이메일 | 메시지 본문 검색, 별도 보관한 첨부 원본과 스레드별 첨부 링크 | 첨부 파일 보관과 첨부 내용의 자동 분석을 구분합니다. 그림·첨부 표의 내용이 필요하면 해당 원본을 확인합니다. |
+| 이메일 | 선택 메일은 본문과 첨부 링크를 저장합니다. 전체 수집에서 받은 첨부 파일은 원본으로 따로 보관합니다. | 선택 구축은 첨부 파일을 다운로드하지 않습니다. 그림·표 내용은 해당 첨부 원본을 확인합니다. |
 
 TDoc의 파일 위치는 `vectordb/parsed/tdocs/<WG>/<meetingId>/<tdocNumber>/`입니다.
 `figures/index.json`의 `filePath`·`moreFilePaths`는 `figures/`를 기준으로,
@@ -260,7 +265,8 @@ git diff --cached --stat
 git diff --cached
 ```
 
-**결과 확인:** `--staged`는 추가·수정된 파일을, `--tracked`는 현재 index 전체를 검사합니다.
+`--staged`는 커밋 대기 중인 추가·수정 파일을, `--tracked`는 현재 index 전체를 검사합니다.
+한영 문서 경로의 대응 여부는 두 모드 모두 index 전체를 기준으로 확인합니다.
 `empty`는 검사 대상이 0개라는 뜻입니다. 경고가 있다면 출력된 경로·종류·줄을 확인하세요.
 검사는 발견한 인증 값 자체를 출력하지 않습니다.
 

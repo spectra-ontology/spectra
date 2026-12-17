@@ -1,5 +1,7 @@
 # 사내 배포 점검 안내
 
+[English](../../en/common/process/internal_deployment_readiness.md) · **한국어**
+
 SPECTRA는 사용자가 공식 원문을 내려받아 자신의 PC에 온톨로지·Neo4j·Qdrant를 구축하고,
 로컬 검색과 승인 에이전트로 답변·기능 기획·보고서를 작성하도록 구성되어 있습니다.
 이 문서는 배포 담당자의 소스 선별과 사용자의 첫 실행을 점검하는 절차입니다.
@@ -53,45 +55,42 @@ python3 -B scripts/common/bootstrap/prepare_internal_release.py \
 개인 피드백·실행 기록은 로컬에 보관하고, 공유할 코드·규칙 변경은 로컬 실행 기록이 없는
 배포 정본에 반영해 새 후보를 만드세요.
 
-선별 사본의 단계 연결을 검사합니다.
+단계 연결 검사에는 PyYAML이 필요합니다. 개발 저장소 루트에서 설치 패키지를 갖춘
+가상환경의 Python 절대 경로를 `PY`로 지정합니다. 아래 기본값은 CPU용이며 GPU용은
+`.venv/bin/python`을 사용합니다. 환경이 없으면 별도 설치 사본에서 작업 3의 `--plan`까지
+진행해 준비합니다. 압축할 후보에는 가상환경·로그·검사 보고서를 만들지 마세요.
+
+단계 연결 검사를 통과하면 같은 후보에서 배포 회귀 검사를 실행합니다.
+검사 목록은 마지막 명령에 `--list`를 추가해 확인할 수 있습니다.
 
 ```bash
 (
-  cd logs/publication/internal-release/candidate || exit 1
-  python3 -B scripts/common/bootstrap/check_stage_graph.py \
-    --source-manifest internal_release_manifest.json
-)
-```
-
-개발 저장소의 Git 이력은 연구 자료를 포함할 수 있으므로 로컬에서 관리합니다.
-Git으로 전달할 때는 검토한 선별 소스에 별도의 배포 이력을 만들고
-[소스 업로드 점검](internal_components.md)의 Git 검사를 적용합니다.
-압축본에 들어가는 `.git`은 프로젝트 위치 탐색을 위한 독립된 빈 저장소입니다.
-
-선별 후보에서 준비된 설치 Python의 절대 경로를 `PY`로 지정해 다음 검사를 수행합니다.
-가상환경이 아직 없으면 작업 3의 설치 환경을 준비한 뒤 이 검사로 돌아오세요.
-실행 목록은 `--release --list`로 먼저 확인할 수 있습니다.
-
-```bash
-(
-  cd logs/publication/internal-release/candidate || exit 1
+  PY="${PY:-$PWD/scripts/common/bootstrap/.venv-cpu/bin/python}"
+  cd "$PWD/logs/publication/internal-release/candidate" || exit 1
+  "$PY" -B scripts/common/bootstrap/check_stage_graph.py \
+    --all --source-manifest internal_release_manifest.json || exit 1
   "$PY" -B scripts/common/data-integrity/run_all_integrity_checks.py --release
 )
 ```
 
-이 검사는 후보 manifest의 SHA와 실제 파일을 대조하고 선별한 합성·정적 회귀를 순차 실행합니다.
+`--release`는 선별한 합성·정적 회귀 검사를 순차 실행하고 전후에 manifest와 각 파일의 SHA를 대조합니다.
 `formal/common` 바로 아래의 `test_*.py`는 전체를 실행하며, CQ는 배포된 seed를,
 문서 근거 검사는 시험 중 생성한 합성 입력을 사용합니다. 기존 DB 마이그레이션과 배포 범위 밖
 이메일 분석의 개발 시험은 해당 기능 디렉터리에서 별도로 실행합니다.
-필요하면 `--report /path/to/new-local-report.json`로 후보 SHA가 포함된 결과를 보관합니다. 이 기록과
+필요하면 `--report /path/to/new-local-report.json`으로 후보 manifest의 SHA가 포함된 결과를 보관합니다. 이 기록과
 다음 작업의 실제 설치·모델·DB 검증 결과를 함께 사용해 전달할 범위를 판단하세요.
+
+개발 저장소의 Git 이력은 연구 자료를 포함할 수 있으므로 로컬에서 관리합니다.
+Git으로 전달할 때는 별도 사본에 배포 이력을 만들고
+[코드 공유 검사](internal_components.md#개인-구축본에서-코드만-공유하기)를 적용합니다.
+압축용 후보의 `.git`은 프로젝트 위치 탐색용 빈 저장소로 유지합니다.
 
 <a id="새-가상환경의-설치통합-검증"></a>
 
 ## 작업 3. 새 가상환경에서 소량 구축 확인하기
 
-수신 PC의 Windows·WSL2·Docker 환경을 [설치 안내](internal_install_guide.md)에 따라
-준비합니다. 선별 소스 루트에서 [설치 안내 5.1절](internal_install_guide.md#51-대표-자료로-소량-구축을-검증한다)의
+수신 환경에 맞춰 Windows의 WSL2 Ubuntu 또는 Linux Ubuntu에서 Docker를 준비합니다.
+별도 설치 사본의 루트에서 [설치 안내 5.1절](internal_install_guide.md#51-대표-자료로-소량-구축을-검증한다)의
 미리보기·계획·실행 명령을 순서대로 사용합니다. 현재 PC에 맞춘 같은 자원 한도를 세 명령에
 전달합니다. 승인된 Claude Code·Codex 대화나 사용자 터미널에서 진행할 수 있습니다.
 
@@ -99,27 +98,31 @@ Git으로 전달할 때는 검토한 선별 소스에 별도의 배포 이력을
 생성되지 않았는지 확인하고, 패키지 다운로드·모델 캐시를 빈 전용 경로로 설정합니다.
 pip 캐시(`PIP_CACHE_DIR` 등)와 Hugging Face 캐시(`HF_HUB_CACHE`·`HF_HOME`·`HUGGINGFACE_HUB_CACHE`)의
 실제 경로와 마운트를 확인합니다.
-`bounded` 또는 자동 폴백 실행 시 생성되는 wheel 캐시의 기본 경로는 `logs/common/bootstrap/python-download/wheels`입니다.
-패키지 설치기에 `--cache-root` 또는 `--wheelhouse`를
-지정했다면 해당 경로를 함께 확인합니다. `--plan`도 패키지를 설치하므로, 빈 상태 확인은 첫 미리보기 명령
-전에 수행합니다. 같은 설치 과정에서 새로 받은 패키지·모델을 다음 단계에서 사용하는 것은
-정상적인 연속 실행입니다.
+패키지 설치기의 기본 휠 저장 위치는 `logs/common/bootstrap/python-download/` 아래
+CPU용 `wheels-cpu/`, GPU용 `wheels/`입니다. 패키지 다운로드 모드 `bounded`는 이 경로를
+사용합니다. `auto`에서는 CPU가 바로 사용하고 GPU는 pip 직접 설치 실패 시 사용합니다.
+`--cache-root`나 `--wheelhouse`를 지정했다면 해당 경로를 확인합니다.
+`--plan`부터 설치한 패키지는 같은 설치 과정에서 이어 사용합니다.
 
 실행은 TS·회의·TDoc·CR·TR·메일을 소량 수신해 최초 구축·검색과 Phase-10·11 갱신을
 순서대로 진행합니다. 각 단계에서 원래 처리 경로와 실제 입력·산출물의 식별정보를 확인합니다.
 
+모델 준비 단계에서 [고정 BGE-M3 판본과 파일 해시](../../../scripts/common/common/local_model.py)를
+검사합니다. 모델을 새로 받으면 터미널에 판본·파일 수·총 바이트가 출력됩니다.
+준비 중 실패해 결과 파일이 없으면 터미널 오류를 확인합니다.
+
 실행 후 `logs/common/bootstrap/smoke-<UTC시각>/result.json`에서 다음을 확인합니다.
 
-- 전체 상태와 단계별 종료 코드, 원문·모델 판본과 SHA.
-- `original_gates`와 실제 KG 식별정보·벡터 검색 결과.
-- `coverage`의 자료 종류별 범위와 `phase_coverage`의 Phase별 검증 결과.
-- 각 `steps[].evidence`의 수행 범위와 원래 CQ 판정. `component_only`는 개별 구성요소 검증을 뜻합니다.
-- 해당 실행이 만든 DB와 실행용 코드 폴더의 위치.
+- 최종 `status`, 단계별 `steps[].exit`와 `steps[].log`, 배포본 `source.manifest_sha256`과 TS 원문 `official_source.sha256`.
+- `coverage`의 자료 범위와 `phase_coverage`의 단계별 결과. 최종 자료 간 연결 검사 `formal.integration`도 확인합니다.
+- `original_gates`와 `bounded_gates`, `p7.check.relevance` 단계의 `evidence.hits`와 `evidence.actual_KG_section_ids`.
+- `steps[].evidence`가 있는 단계의 수행 범위와 `full_cq` 판정(해당 시). `component_only`는 개별 구성요소 검증입니다.
+- `namespace.daemon_id`, `created_services`의 컨테이너·볼륨과 `source_only_work_root`.
 
-`source_only_work_root`는 해당 검증에서 만든 실행용 코드 폴더의 경로입니다.
-기능 실행은 이 폴더에서 이어가며, 설치 배포본 가상환경의 절대 경로 `$PY`를
-유지합니다. 명령과 결과 확인은 [사용자 매뉴얼](internal_user_manual.md)을 따릅니다.
-소스 commit, OS·Python, 설치 전 가상환경·캐시 상태, 실제 패키지·원문·모델 수신, Docker
+`status`가 `PASS`이면 `source_only_work_root`로 이동해 [사용자 매뉴얼](internal_user_manual.md)의
+명령을 실행합니다. `$PY`는 최초 설치 가상환경의 Python 절대 경로를 유지합니다.
+
+배포 커밋 또는 manifest SHA, OS·Python, 설치 전 가상환경·캐시 상태, 실제 패키지·원문·모델 수신, Docker
 daemon ID와 빈 DB 확인, 실행 명령·종료 코드를 함께 기록합니다. 별도 CLI를 함께 점검하는 경우에는
 실행 파일 설치, 회사 계정 준비, 실제 연결 결과를 따로 기록합니다.
 기존 패키지·모델 캐시를 사용한 실행은 처리 경로 연결 검증으로 기록하고, 최초 설치 검증은
@@ -186,8 +189,11 @@ CPU 스레드 2개로 모델을 새 프로세스에 로드하고 질의 한 개�
 |---|---|
 | TS/TR 선택 구축 | 자료별 WG·종류·규격·Release, 원문·본문 SHA와 KG·VDB의 신원·내용 검사, 선택한 단계와 남은 단계, 범위 gate·CQ와 실제 검색 |
 | 회의 TDoc 선택 구축·추가 | 실제 회의 폴더·원문 SHA, 초기 계약 보존, 누적 KG·VDB·검색과 범위별 검사 |
+| 최종 회의록 선택 구축 | 공식 TDoc 목록의 메타데이터, 결정 KG와 결정 본문 벡터·검색 |
+| CR 팩 선택 구축 | 공식 ZIP의 SHA, 선택 WG·Release에 해당하는 CR 표지·팩 관계와 변경 본문 벡터·검색 |
+| 메일 선택 구축 | 선택 메시지의 원문·정규화 결과, 메일 전용 KG와 본문 벡터·검색 |
 | 전체 경로의 회의·TS·TR·CR 구축 | 선택한 자료·판본·식별정보와 생성 결과, 원래 gate와 CQ |
-| 메일 | 수신·정규화·원문 검사와 선택한 E0~E5 단계의 선행 조건 |
+| 전체 경로의 메일 | 수신·정규화·원문 검사와 선택한 E0~E5 단계의 선행 조건 |
 | Feature·Procedure 등 검토 입력 | 자신의 원문 SHA·인용·관계 양 끝의 실제 항목을 검증한 입력 |
 | 검색·답변·기획·보고서 | 실제로 조회한 근거, 산출물의 검사 결과와 독립 내용 검토 |
 | 전체 업무 구축본의 회의·규격 갱신 | Phase-10·11의 대상별 상태·보고서·종료 코드와 재실행 결과 |
@@ -204,22 +210,31 @@ CPU 스레드 2개로 모델을 새 프로세스에 로드하고 질의 한 개�
 
 ## 작업 5. 전달하고 작업 자료 정리하기
 
-검토한 후보를 압축할 때는 새 압축 파일명을 지정합니다.
+개발 저장소 루트에서 아래 블록 전체를 실행합니다. 압축본과 `.sha256` 파일은 모두 새 이름을
+사용합니다. 둘 중 하나라도 이미 있으면 `archive` 값을 바꿔 다시 실행합니다.
 
 ```bash
-python3 -B scripts/common/bootstrap/prepare_internal_release.py \
-  --source logs/publication/internal-release/candidate \
-  --archive logs/publication/internal-release/spectra-internal.tar.gz
 (
-  cd logs/publication/internal-release
-  sha256sum spectra-internal.tar.gz > spectra-internal.tar.gz.sha256
-  sha256sum -c spectra-internal.tar.gz.sha256
+  set -o noclobber
+  release="$PWD/logs/publication/internal-release"
+  archive=spectra-internal.tar.gz
+  if [[ -e "$release/$archive.sha256" || -L "$release/$archive.sha256" ]]; then
+    printf '%s already exists\n' "$release/$archive.sha256" >&2
+    exit 1
+  fi
+  python3 -B scripts/common/bootstrap/prepare_internal_release.py \
+    --source "$release/candidate" --archive "$release/$archive" || exit 1
+  cd "$release" || exit 1
+  sha256sum "$archive" > "$archive.sha256" || exit 1
+  sha256sum -c "$archive.sha256"
 )
 ```
 
-포장 과정은 manifest와 실제 파일의 내용·크기·Git 구성·권한을 대조합니다.
-압축본과 `.sha256` 파일을 함께 전달합니다. 해시 파일에는 압축본의 파일명만 기록하므로,
-수신자는 두 파일을 같은 폴더에 두고 설치 안내의 명령으로 대조할 수 있습니다.
+포장 과정에서 파일 목록, manifest에 기록된 크기와 SHA, 빈 Git 저장소 구성을 검사합니다.
+압축본에 후보의 읽기·쓰기·실행 권한을 그대로 기록하므로 배포 전에 권한을 검토하세요.
+블록 종료 코드가 0이고 해시 검사에서 `OK`가 나오면 두 파일을 함께 전달합니다.
+체크섬에는 경로 없이 압축본 이름이 들어갑니다. 수신자는 두 파일을 같은 폴더에 두고
+설치 안내의 명령으로 대조할 수 있습니다.
 전달 담당자는 게시한 소스나 압축본을 다시 받아 실제 설치 안내의 소량 경로를 확인합니다.
 
 후보 사본·압축본은 필요할 때 다시 생성할 수 있습니다. 전달이 끝나면 이전 후보·임시

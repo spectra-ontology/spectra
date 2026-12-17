@@ -377,7 +377,8 @@ sys.exit(2 if count == 0 else (0 if result.wasSuccessful() and executed > 0 else
                 'cr_download_units': 'test_cr_download_completion.py',
                 'feature_distribution_units': 'test_flywheel_distribution.py',
                 'answer_catalog_units': json.dumps(['test_catalog_payloads', 'test_board_http_callers',
-                                                   'test_board_fetch_chunks', 'test_board_workspace'])}
+                                                   'test_board_fetch_chunks', 'test_board_workspace',
+                                                   'test_board_write_retrieval_log'])}
     tools = [(name, [sys.executable, '-B', '-c', discover, directory, patterns.get(name, 'test_*.py')])
              for name, directory in groups]
     # WG 전용 분기를 각 환경에서 실행한다. 각 명령은 별도 프로세스에서 순차 실행된다.

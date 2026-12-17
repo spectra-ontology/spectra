@@ -756,10 +756,10 @@ answers — a rule that only recognizes wording it has already met is dedicated,
 
     - **(a) 닫힌 본문은 불변.** retrieval_log 를 닫고 감사 문서를 쓴 뒤의 답변 본문은 **읽기 전용**이다. 문장 추가·근거 보강·판정 완화·인용 삽입 등 내용에 닿는 변경을 손으로 하지 말 것.
     - **(b) 고쳐야 하면 파이프라인을 다시 돌린다.** 지적·결함은 **새 probe 의 입력**이지 맞출 목표가 아니다(§0.11): 회수부터 다시 하고, 원장을 다시 쓰고, 본문을 재생성한다. 폐기본은 케이스 밖으로 옮기고 재생성 중 참조하지 않는다 — 참조하면 그 자체가 teaching-to-the-test 다.
-    - **(c) 재생성 사실을 기록으로 남긴다.** 재생성이면 `retrieval_log` 에 재실행 레코드(재생성 사유 · 재실행한 probe 집합)를 남기고 provenance 해시를 갱신한다. **기록 없는 변경은 손보수로 간주**한다.
-    - **(d) 생성 시점과 감사 시점의 파일 해시 대조.** 답변 파일이 확정되면 **바이트 해시**를 `retrieval_log.json`의 `provenance.answer_sha256`에 대상 파일 경로와 함께 기록한다. 감사 시점에 실제 파일의 해시를 재계산해 대조한다. 불일치 시에는 아래 검사 설명에 따라 재생성 후 해시 기록도 확인한다. 재생성 시 실제 해시와 재생성 기록을 함께 갱신하며, 재생성 플래그만으로 불일치를 면제하지 않는다. 해시 대조는 파일 내용의 동일 여부를 확인하며, 변경 이유나 생성 절차의 준수 여부는 실행 기록으로 별도 확인한다.
+    - **(c) 재생성 사실을 기록으로 남긴다.** 감사 전에 `--regenerations`로 사유(`reason`), 다시 실행한 probe 이름 목록(`reprobed`), 새 답변의 원본 바이트 해시(`answer_sha256_after`)를 조회 기록에 추가한다. **기록 없는 변경은 손보수로 간주**한다.
+    - **(d) 최종 답변을 기록하고 다시 감사한다.** 감사와 독립 검토를 마치면 `--seal-answer`로 `retrieval_log.json`의 `provenance.answer_ref`에 파일명을, `provenance.answer_sha256`에 파일 원본 바이트의 SHA-256을 기록한다. 재생성한 답변은 첫 봉인 때도 최신 재생성 기록의 해시와 probe 이름을 현재 파일 및 조회 기록과 대조한다. 해시는 파일 내용의 동일 여부를 확인하며, 변경 사유와 절차는 실행 기록으로 확인한다.
     - `[audit]` `## Answer provenance` 블록 — 생성 시점 `answer_sha256` · 감사 시점 재계산 값 · 일치 여부 · 재생성 레코드 유무.
-    - (Enforcement 짝: `audit_answer.py check_answer_hand_patch` — 선언 해시와 실제 파일 해시가 일치하면 통과한다. 해시가 없거나 파일을 읽을 수 없으면 `unknown`(통과·실패 집계 제외)이다. 불일치는 blocking `HAND-PATCH`이나, 재생성 기록의 재생성 후 해시가 실제 파일과 정확히 일치하면 허용한다. 재생성 기록에 재생성 후 해시가 없으면 원인을 가릴 수 없어 `unknown`, 기록이 없거나 그 후 해시도 불일치하면 FAIL이다. 원장 밖 인용을 보는 `QUOTE-PROVENANCE` 와 상보: 후자는 *어떤 인용문이* 원장 본문과 일치하지 않는지를, 이 규칙은 *파일 전체의 해시가* 기록값과 같은지를 검사한다.)
+    - **감사 판정.** `audit_answer.py`의 `check_answer_hand_patch`는 등록된 근거 workflow를 검증한 뒤 파일 해시를 `provenance.answer_sha256`과 대조한다. 일치하면 통과한다. 불일치하면 **최신 재생성 기록**의 해시와 일치할 때만 통과한다. 재생성 기록이 없거나 최신 해시도 다르면 `HAND-PATCH`가 차단한다. 봉인 해시가 없거나 파일을 읽을 수 없을 때, 또는 불일치 판정에 필요한 최신 재생성 기록에 해시가 빠졌을 때는 `unknown`으로 분류해 통과·실패 집계에서 제외한다. `QUOTE-PROVENANCE`는 인용문을 원장 본문과 대조하고 이 규칙은 파일 전체를 검사한다.
 
 ### Output structure (PAPER / PUBLICATION archetype ONLY — not the board default; routed via §0.1)
 

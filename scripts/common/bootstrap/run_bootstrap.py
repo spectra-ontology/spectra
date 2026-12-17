@@ -11,7 +11,8 @@ Cycle: 빈 환경 구축과 검증 후 재개.
 실행 규칙:
   - 단계는 stages.yaml 에 적힌 순서, 한 단계 안에서는 WG 순서대로 하나씩 돈다.
     3GPP FTP · 메일 목록 서버에 동시에 여러 WG 를 보내지 않는다.
-  - 종료 코드가 0 이 아니면 그 자리에서 멈춘다. 다시 실행하면 멈춘 단계부터 이어 간다.
+  - 단계가 실패하면 중단한다. 부분 산출을 확인한 뒤 같은 명령에 --retry-step 단계@WG를
+    추가한다. 이전 실행에서 --until을 지정했다면 재시도도 그 단계에서 멈춘다.
   - GPU 단계(gpu: true)의 쉼은 적재기가 배치마다 건다(scripts/common/common/gpu_duty.py).
     주의: 여기서 단계가 끝난 뒤 또 쉬지 않는다. 쉼이 두 겹이면 전체 시간만 늘고 단계 안의 GPU 부하는 그대로다.
   - 처음 실행할 때 Neo4j · Qdrant 에 이미 데이터가 있으면 실행하지 않는다.
@@ -30,7 +31,7 @@ Cycle: 빈 환경 구축과 검증 후 재개.
   python3 scripts/common/bootstrap/run_bootstrap.py                      # 계획만
   python3 scripts/common/bootstrap/run_bootstrap.py --wg RAN1            # RAN1 과 공용 단계만
   python3 scripts/common/bootstrap/run_bootstrap.py --from p6.parse --until p6.embed
-  python3 scripts/common/bootstrap/run_bootstrap.py --check-scope        # 선택 경로·CQ 선행 조건, 모델·DB·상태 조회 없음
+  python3 scripts/common/bootstrap/run_bootstrap.py --check-scope        # 선택 경로·CQ 선행 조건, 모델·DB 접근 없음
   python3 scripts/common/bootstrap/run_bootstrap.py --status             # 저장된 진행 상태만 조회(쓰기·네트워크 없음)
   python3 scripts/common/bootstrap/run_bootstrap.py --status --json      # 제한된 크기의 구조화 요약
   python3 scripts/common/bootstrap/run_bootstrap.py --execute
@@ -84,6 +85,7 @@ STEP_LOG_DIR = LOG_DIR / "steps"
 # Qdrant compose(scripts/common/infra/qdrant/docker-compose.yml)가 여는 REST 포트. 적재기들도 이 주소에 쓴다.
 QDRANT_PORT = 6333
 STATE_SCHEMA = 2
+STAGE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 EMAIL_E3_ROOT = Path("logs/common/bootstrap/email-e3-contracts")
 EMAIL_E3_ROOT_ENV = "SPECTRA_EMAIL_E3_CONTRACT_ROOT"
 EMAIL_E4_ROOT = Path("logs/common/bootstrap/email-e4-contracts")
@@ -187,6 +189,8 @@ def status_snapshot(root: Path) -> dict:
             summary = {"key": key, "status": status}
             if type(row.get("exit")) is int:
                 summary["exit"] = row["exit"]
+            if isinstance(row.get("until"), str) and STAGE_NAME.fullmatch(row["until"]):
+                summary["until"] = row["until"]
             attention.append(summary)
 
     downloads = []
@@ -279,7 +283,8 @@ def print_status(snapshot: dict, *, as_json: bool = False) -> None:
     print(f"구축 잠금: {snapshot['bootstrap_lock']} (특정 단계 프로세스 생존 여부와 별개)")
     print("저장된 단계: " + " · ".join(f"{key} {value}" for key, value in counts.items()))
     for step in snapshot["attention_steps"]:
-        print(f"  {step['key']}: {step['status']}")
+        stop = f" · --until {step['until']}" if "until" in step else ""
+        print(f"  {step['key']}: {step['status']}{stop}")
     updates = snapshot.get('meeting_updates')
     if updates:
         completed = updates['recorded_completed']
@@ -302,6 +307,28 @@ def print_status(snapshot: dict, *, as_json: bool = False) -> None:
 
 
 # ── 고르기 ──────────────────────────────────────────────────────────────
+
+def retry_until(state: dict, retry_steps: list[str], until: str | None, *,
+                filters: dict | None = None) -> str | None:
+    """재시도 시 실행기에서 좁힌 WG·시작 단계를 대조하고 원래 종료 단계를 복원한다."""
+    for key in retry_steps:
+        record = state["steps"].get(key, {})
+        if record.get("status") not in ("running", "failed"):
+            continue
+        if "filters" in record and record["filters"] != filters:
+            raise Refused("재시도할 때는 run_bootstrap.py에 처음 지정한 --wg와 --from 조건을 유지하세요")
+        if "until" not in record:
+            continue
+        saved = record["until"]
+        if not isinstance(saved, str) or not STAGE_NAME.fullmatch(saved):
+            raise Refused("재시도할 단계의 저장된 --until 값을 확인할 수 없습니다")
+        if until is not None and until != saved:
+            raise Refused(f"재시도에는 원래 명령과 같은 --until {saved} 옵션을 사용하세요")
+        if until is None:
+            print(f"재시도 시 원래 지정한 단계까지 진행합니다 (--until {saved}).")
+        until = saved
+    return until
+
 
 def select(steps: list[stage_graph.Step], wgs: list[str] | None,
            start: str | None, until: str | None) -> list[stage_graph.Step]:
@@ -780,7 +807,8 @@ def require_empty_bounded_workspace(root: Path, scope: dict) -> None:
 
 
 def execute(picked: list[stage_graph.Step], state: dict, allow_open: bool,
-            retry_steps: set[str] | None = None) -> int:
+            retry_steps: set[str] | None = None, *, until: str | None = None,
+            filters: dict | None = None) -> int:
     from resource_budget import ResourceBudgetError
     from resource_preflight import preflight
     from python_profiles import select_profile
@@ -855,7 +883,12 @@ def execute(picked: list[stage_graph.Step], state: dict, allow_open: bool,
         inputs = contract_manifest(PROJECT_ROOT, s.inputs, s.wg)
 
         print(f"\n=== {s.key} ({s.kind}) ===", flush=True)
-        state["steps"][s.key] = {"status": "running", "started": now(), "inputs": inputs}
+        record = {"status": "running", "started": now(), "inputs": inputs}
+        if filters:
+            record["filters"] = filters
+        if until is not None:
+            record["until"] = until
+        state["steps"][s.key] = record
         save_state(state)
         step_clock = time.monotonic()
         try:
@@ -869,8 +902,8 @@ def execute(picked: list[stage_graph.Step], state: dict, allow_open: bool,
         except BaseException:
             # 실행 중 기록은 남겨 두며 다음 실행이 부분 산출을 자동으로 재시도하지 않게 한다.
             raise
-        state["steps"][s.key] = {"status": "done" if rc == 0 else "failed", "exit": rc,
-                                 "seconds": round(secs, 1), "finished": now(), "inputs": inputs}
+        record.update(status="done" if rc == 0 else "failed", exit=rc,
+                      seconds=round(secs, 1), finished=now())
         after = generated_metadata(PROJECT_ROOT, roots)
         state["artifacts"] = update_artifacts(PROJECT_ROOT, state["artifacts"], current_files, after,
                                                started_ns=stage_started_ns)
@@ -878,15 +911,16 @@ def execute(picked: list[stage_graph.Step], state: dict, allow_open: bool,
         state["resources"] = resource_checkpoint()
         if rc == 0:
             try:
-                state["steps"][s.key]["receipt"] = receipt(s)
+                record["receipt"] = receipt(s)
                 # 선언된 산출은 stat과 관계없이 실제 바이트 해시로 최신 producer를 갱신한다.
                 state["artifacts"].update({name: checksum for name, checksum in
-                    state["steps"][s.key]["receipt"]["outputs"].items() if name in current_files})
+                    record["receipt"]["outputs"].items() if name in current_files})
             except Refused:
-                state["steps"][s.key]["status"] = "failed"
-                state["steps"][s.key]["exit"] = 2
+                record.update(status="failed", exit=2)
                 save_state(state)
                 raise
+            record.pop("until", None)
+            record.pop("filters", None)
         save_state(state)
         if rc != 0:
             print(f"\n{s.key} 가 종료 코드 {rc} 로 끝났다. 출력: "
@@ -902,7 +936,7 @@ def _main() -> int:
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--execute", action="store_true", help="실제로 돌린다(없으면 계획만 보여 준다)")
     mode.add_argument("--check-scope", action="store_true",
-                      help="선택 CQ의 회의 범위만 확인한다(모델·DB·상태 조회와 쓰기 없음)")
+                      help="선택 CQ의 회의 범위를 확인한다. 재시도 시 저장된 중단 지점을 읽는다(모델·DB 접근과 쓰기 없음)")
     mode.add_argument("--status", action="store_true", help="저장된 단계·다운로드 집계만 조회한다(쓰기·네트워크 없음)")
     ap.add_argument("--json", action="store_true", help="--status 요약을 JSON으로 출력한다")
     ap.add_argument("--wg", action="append", choices=list(axis.wgs_in(("RAN",), include_plenary=True)),
@@ -911,7 +945,7 @@ def _main() -> int:
     ap.add_argument("--until", help="이 단계까지")
     ap.add_argument("--allow-open", action="store_true", help="open 이 있는 단계도 돌린다")
     ap.add_argument("--retry-step", action="append", default=[], metavar="단계@WG",
-                    help="부분 실패 산출을 점검한 뒤 해당 단계의 재시도를 명시한다")
+                    help="실패한 단계를 재시도하고 저장된 --until까지 진행한다. 중단 지점이 없으면 끝까지 진행한다")
     args = ap.parse_args()
     if args.status:
         if args.wg or args.start or args.until or args.allow_open or args.retry_step:
@@ -939,7 +973,14 @@ def _main() -> int:
     elif args.execute or args.check_scope:
         print("범위를 고르지 않았다. prepare_scope.py에 필요한 WG를 --scope로 명시해 먼저 선택한다.")
         return 2
-    picked = select(stage_graph.expand_for_scope(graph, scope), wgs, args.start, args.until)
+    state = load_state() if args.retry_step or not args.check_scope else {}
+    filters = {}
+    if args.wg and (scope is None or set(args.wg) != set(scope["wgs"])):
+        filters["wgs"] = sorted(set(args.wg))
+    if args.start:
+        filters["start"] = args.start
+    until = retry_until(state, args.retry_step, args.until, filters=filters)
+    picked = select(stage_graph.expand_for_scope(graph, scope), wgs, args.start, until)
     if args.check_scope:
         report = cq_scope_preflight.audit(PROJECT_ROOT, picked, scope)
         cq_scope_preflight.require(report)
@@ -956,11 +997,9 @@ def _main() -> int:
             print(f"저장 범위: logs/common/bootstrap/scope.json · 모드 {scope.get('build_mode', 'full')}"
                   + (f" · 자료 {', '.join(kinds)}" if kinds else ""))
         print(f"범위: {', '.join(wgs) if wgs else '고르지 않음(모든 WG 를 보여 준다)'}\n")
-    state = load_state()
-    if not args.execute:
         plan(picked, state, graph)
         return 0
-    return execute(picked, state, args.allow_open, set(args.retry_step))
+    return execute(picked, state, args.allow_open, set(args.retry_step), until=until, filters=filters)
 
 
 def main() -> int:

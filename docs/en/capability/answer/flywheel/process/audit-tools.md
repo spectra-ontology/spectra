@@ -87,7 +87,7 @@ Some tools offer a diagnostic mode that can report failures and still exit with 
 
 - The audit recognizes **specification and part numbers** before a Korean particle, as in `38.331에` and `38.141-2에서는`. For a claim that a specification is outside the corpus, `ABSENCE-RECEIPT` checks its `corpus_membership_receipts` verdict against the live corpus. For a claim that a clause is absent, Rule 30 checks the table of contents and the record of candidate clauses read for that specification.
 - Keep the **subscript value** in a quotation. R47 treats `K<sub>1</sub>`, `K₁`, and `K1` alike. Mark an omitted passage with `[…]` or `[...]`. The audit treats bare `…` and `...` in the answer as source text. For a corpus quotation, the retained passages must appear in order in a single retrieved body and a single evidence ledger row. Independent review checks omitted conditions and the interpretation against the source.
-- **Probe counts** in Rules 3, 8, and 33 include search records in `probes` or `discovery_probes` and searches logged under other keys with both a label and a result. Repeated searches with the same name count separately. The total excludes individual hits, body reads, hit dispositions, and regeneration history.
+- **Probe counts** in Rules 3, 8, and 33 include search records in `probes` or `discovery_probes` and searches logged under other keys with both a label and a result. Existing records with repeated names count separately. Give each new probe in a batch a unique `name` to match requests with results. The total excludes individual hits, body reads, hit dispositions, and regeneration history.
 
 ---
 
