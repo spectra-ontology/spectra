@@ -24,14 +24,10 @@ BASE_URL = "https://list.etsi.org/scripts/wa.exe"
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from common import (WG_LIST_NAMES, data_raw_path, write_atomic,
+from common import (source_headers, WG_LIST_NAMES, data_raw_path, write_atomic,
                     archive_code_year_month, load_archive_records)
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
-
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-}
 
 # 절대 규칙 1: NR Study Item 시작 (2016-03 = 1603A) 이후 archive만 수집
 # Rel-15 정식 frozen은 2017-02이지만, NR 관련 논의는 2016 SI 단계부터 시작됨
@@ -51,8 +47,9 @@ def is_nr_archive_code(archive_code: str) -> bool:
 
 def fetch_page(url):
     """URL fetch, 실패 시 None 반환"""
+    headers = source_headers()
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=30)
+        resp = requests.get(url, headers=headers, timeout=30)
         resp.raise_for_status()
         return resp.text
     except Exception as e:

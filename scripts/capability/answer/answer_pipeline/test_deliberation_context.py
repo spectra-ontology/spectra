@@ -6,6 +6,7 @@ credentials, manifests, embedding registry, HTTP and database joins are not run.
 All dependencies and returned records below are synthetic test fixtures.
 """
 import ast
+import importlib.util
 import json
 import math
 from pathlib import Path
@@ -27,11 +28,12 @@ class OptionalNeo4jTests(unittest.TestCase):
                        and node.name == "build_deliberation_context")
         isolated = ast.fix_missing_locations(ast.Module(body=[builder], type_ignores=[]))
         self.direct = [{"direct_chunkId": "synthetic-email"}]
+        self.auth = mock.Mock(return_value=("synthetic", "synthetic"))
         self.ns = {
             "json": json, "urllib": urllib,
             "_SPEC_REF": "synthetic-spec",
             "NEO4J_URI": "bolt://synthetic.invalid:0",
-            "NEO4J_AUTH": ("synthetic", "synthetic"),
+            "credentials": SimpleNamespace(neo4j_auth=self.auth),
             "_load_s6_params": mock.Mock(return_value={"theta_E": 0.5, "limit_cap": 2}),
             "_direct_email_probe": mock.Mock(return_value=(self.direct, {"synthetic": True})),
             "_load_manifest": mock.Mock(return_value={
@@ -61,12 +63,24 @@ class OptionalNeo4jTests(unittest.TestCase):
         self.assertEqual(result["_deliberation_meta"]["direct"], {"synthetic": True})
         self.ns["_direct_email_probe"].assert_called_once_with("synthetic question", 0.5, 2)
 
+    def test_import_without_neo4j_does_not_read_credentials(self):
+        source = Path(__file__).with_name("deliberation_context.py")
+        spec = importlib.util.spec_from_file_location("synthetic_deliberation", source)
+        module = importlib.util.module_from_spec(spec)
+        common = SimpleNamespace(credentials=self.ns["credentials"])
+        with mock.patch.dict(sys.modules, {"common": common, "neo4j": None}), \
+                mock.patch.object(sys, "path", sys.path.copy()):
+            spec.loader.exec_module(module)
+            self.auth.assert_not_called()
+            self.assertTrue(callable(module.build_deliberation_context))
+
     def test_no_d_entities_needs_no_driver(self):
         with mock.patch.dict(sys.modules, {"neo4j": None}):
             result = self.build({}, "synthetic question")
         self.assert_direct_preserved(result)
         self.assertEqual(result["_deliberation_context"], [])
         self.assertEqual(result["_deliberation_threads"], [])
+        self.auth.assert_not_called()
         self.ns["_reverse_join_hard"].assert_not_called()
 
     def test_manifest_failure_preserves_direct_without_driver(self):
@@ -95,6 +109,20 @@ class OptionalNeo4jTests(unittest.TestCase):
         self.assertEqual(result["_deliberation_threads"]["status"], "unavailable")
         self.ns["_reverse_join_hard"].assert_not_called()
 
+    def test_missing_credentials_preserve_direct_and_skip_driver_creation(self):
+        self.add_d_entity()
+        self.auth.side_effect = RuntimeError("synthetic missing credentials")
+        factory = mock.Mock()
+        module = SimpleNamespace(GraphDatabase=SimpleNamespace(driver=factory))
+        with mock.patch.dict(sys.modules, {"neo4j": module}):
+            result = self.build({}, "synthetic question")
+        self.auth.assert_called_once_with()
+        factory.assert_not_called()
+        self.assert_direct_preserved(result)
+        self.assertEqual(result["_deliberation_meta"]["error"], "neo4j_unavailable")
+        self.assertEqual(result["_deliberation_context"]["status"], "unavailable")
+        self.assertEqual(result["_deliberation_threads"]["status"], "unavailable")
+
     def test_available_driver_keeps_reverse_join_and_close(self):
         self.add_d_entity()
         driver = mock.Mock()
@@ -103,7 +131,8 @@ class OptionalNeo4jTests(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"neo4j": module}):
             result = self.build({}, "synthetic question")
         self.assert_direct_preserved(result)
-        factory.assert_called_once_with(self.ns["NEO4J_URI"], auth=self.ns["NEO4J_AUTH"])
+        self.auth.assert_called_once_with()
+        factory.assert_called_once_with(self.ns["NEO4J_URI"], auth=self.auth.return_value)
         self.ns["_reverse_join_hard"].assert_called_once_with(
             driver, self.ns["_extract_d_entities"].return_value, 0.5)
         self.ns["_reverse_join_easy"].assert_called_once_with(driver, [])

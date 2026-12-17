@@ -41,6 +41,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents
                             if (p / ".git").exists()) / "scripts" / "common" / "common"))
 import axis  # noqa: E402
+from credentials import neo4j_startup_error  # noqa: E402
 
 #: Neo4j와 APOC 판본을 재현하기 위해 태그와 이미지 digest를 함께 고정한다.
 IMAGE = "neo4j:5.26.0@sha256:5a015e53de1895e7eee1574ae0325cf8c4b89587222778108c594bdd45a474b5"
@@ -565,6 +566,9 @@ def main() -> int:
         return 0 if not problems else 1
 
     reasons = preflight(plan)
+    issue = neo4j_startup_error(os.environ.get("NEO4J_PASSWORD", ""))
+    if issue:
+        reasons.append(issue)
     if args.dry_run:
         for r in reasons:
             print(f"  ✗ {r}")

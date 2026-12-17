@@ -112,7 +112,10 @@ Use the installer's `--until <stage>` for actual partial execution so that model
 
 Choose each RAN WG independently. By default, an organization needs at least ten TDocs to get a company node. When first installing, adjust it with an argument such as `--min-company-tdocs 1`. The threshold is recorded in `scope.json` and used for both actual company generation and expected identity calculations. It is fixed once a build starts. For TSG_RAN impact calculations, select all five RAN WGs together.
 
-Install aria2c, 7z or 7za, soffice or LibreOffice, Pandoc, and Docker Compose. Pandoc is required for the RAN1 and RAN4 Phase 2 report parsers to handle equations. The CPU profile supports CPython 3.10, Linux x86_64, and glibc 2.28 or later. `doctor.py` reports `OK` after checking official CPU PyTorch and CPU device requirements.
+Follow the package list in [§2.2 of the installation guide](../../../../common/process/internal_install_guide.md#22-connect-docker)
+to install aria2c, 7z or 7za, LibreOffice, Pandoc, and Docker Compose. On Ubuntu, include
+`python3-uno` for Python access to LibreOffice and `libarchive13` for archive extraction.
+Pandoc is required for the RAN1 and RAN4 Phase 2 report parsers to handle equations. The CPU profile supports CPython 3.10, Linux x86_64, and glibc 2.28 or later. `doctor.py` reports `OK` after checking official CPU PyTorch and CPU device requirements.
 
 **`run_bootstrap.py` options**
 

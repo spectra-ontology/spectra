@@ -379,17 +379,23 @@ def check_ports(rep: Report) -> None:
                 "이미 사용 중인 포트다. 기존 서비스와 구분된 새 DB 환경에서 최초 구축을 진행한다" if used else "비어 있다")
 
 
-def check_env(rep: Report) -> None:
-    if os.environ.get("NEO4J_PASSWORD"):
-        rep.add("env", "OK", "NEO4J_PASSWORD", "환경변수에 있다")
+def check_env(rep: Report, *, smoke: bool = False) -> None:
+    if smoke:
+        rep.add("env", "OK", "NEO4J_PASSWORD", "소량 검증은 실행 폴더에서 새 비밀번호를 생성합니다")
         return
-    if not credentials.ENV_FILE.exists():
-        rep.add("env", "FAIL", ".env", "저장소 루트에 없다 — .env.example 을 복사해 NEO4J_PASSWORD 를 채운다")
+    password = os.environ.get("NEO4J_PASSWORD")
+    location = "환경변수"
+    if not password:
+        if not credentials.ENV_FILE.exists():
+            rep.add("env", "FAIL", ".env", "저장소 루트에 .env 파일이 없습니다. 설치기로 준비하세요.")
+            return
+        password = credentials.env_file_values().get("NEO4J_PASSWORD")
+        location = ".env"
+    if not password:
+        rep.add("env", "FAIL", "NEO4J_PASSWORD", ".env에 값이 없습니다. 설치기로 준비하세요.")
         return
-    if credentials.env_file_values().get("NEO4J_PASSWORD"):
-        rep.add("env", "OK", "NEO4J_PASSWORD", ".env 에 있다")
-    else:
-        rep.add("env", "FAIL", "NEO4J_PASSWORD", ".env 에 값이 없다(적재기는 대신값 없이 멈춘다)")
+    issue = credentials.neo4j_startup_error(password)
+    rep.add("env", "FAIL" if issue else "OK", "NEO4J_PASSWORD", issue or f"{location}에 설정되어 있습니다")
 
 
 def check_agent(rep: Report, *, probe: bool = False) -> None:
@@ -731,7 +737,7 @@ def main() -> int:
     if not args.no_network and not args.agent_only:
         checks.append(check_network)
     for check in checks:
-        if check in (check_disk, check_network) and args.smoke:
+        if check in (check_disk, check_network, check_env) and args.smoke:
             check(rep, smoke=True)
         elif args.profile is not None and check in (check_python, check_gpu):
             check(rep, profile=args.profile)

@@ -239,7 +239,8 @@ class IsolationBoundaryTests(unittest.TestCase):
         for name in smoke.PYTHON_SOURCE_PATHS:
             target = root / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text("requests==2.32.5\nfilelock==4.1.0\n" if target.name == "requirements.txt" else "# public fixture source\n")
+            target.write_text("requests==2.32.5\nfilelock==4.1.0\ntorch==2.11.0\n"
+                              if target.name == "requirements.txt" else "# public fixture source\n")
         return here
 
     def test_python_install_copies_only_declared_source_and_verifies_before_execution(self):
@@ -290,6 +291,26 @@ class IsolationBoundaryTests(unittest.TestCase):
                     self.assertEqual(completed.returncode, 0, completed.stderr)
                     self.assertIn("usage:", completed.stdout)
 
+            # Check the staged CPU pin and wheel plan without installing or downloading.
+            def plan(tool, *options):
+                run = subprocess.run(
+                    [sys.executable, "-E", "-s", "-B", str(root / "scripts/common/bootstrap" / tool),
+                     "--profile", "cpu", *options],
+                    cwd=root, capture_output=True, text=True, timeout=15,
+                    env={"SPECTRA_INSTALL_PROFILE": "gpu", "PYTHONDONTWRITEBYTECODE": "1"},
+                )
+                self.assertEqual(run.returncode, 0, run.stderr or run.stdout)
+                return json.loads(run.stdout)
+
+            installation = plan("install_python_packages.py")
+            self.assertEqual(installation["profile"], "cpu")
+            self.assertGreater(installation["cpu_torch_bytes"], 0)
+            wheels = plan("prefetch_python_wheels.py", "--cpu-torch-only", "--wheelhouse", str(root / "wheels"))
+            torch, = wheels["packages"]
+            self.assertEqual(torch["name"], "torch")
+            self.assertTrue(torch["version"].endswith("+cpu"))
+            self.assertFalse((root / "wheels").exists())
+
     def test_python_install_forwards_package_and_wheel_transfer_modes(self):
         for mode in ("auto", "bounded", "pip"):
             for transfer_mode in ("auto", "range", "full"):
@@ -300,8 +321,13 @@ class IsolationBoundaryTests(unittest.TestCase):
                     with patch.object(environment, "status"), \
                          patch.object(environment, "recorded", side_effect=lambda key, argv: calls.update({key: argv})), \
                          patch.dict(os.environ, {"SPECTRA_PYTHON_DOWNLOAD_MODE": mode,
+                                                 "SPECTRA_INSTALL_PROFILE": "gpu",
                                                  "SPECTRA_WHEEL_DOWNLOAD_MODE": transfer_mode}):
                         environment.install_python()
+                    for step in ("pip-install-fresh", "python-package-inventory"):
+                        self.assertIn("--profile", calls[step])
+                        self.assertEqual(calls[step][calls[step].index("--profile") + 1], "cpu")
+                    self.assertEqual(environment.document["python_bootstrap_source"]["profile"], "cpu")
                     argv = calls["pip-install-fresh"]
                     self.assertEqual(argv[argv.index("--mode") + 1], mode)
                     self.assertEqual(argv[argv.index("--transfer-mode") + 1], transfer_mode)

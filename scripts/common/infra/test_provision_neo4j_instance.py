@@ -532,6 +532,21 @@ class Neo4jAdditionalImportTests(unittest.TestCase):
         self.assertIn('failed via', errors[0])
         self.assertIn('proxy.invalid/', errors[0])
 
+    def test_option_like_initial_password_is_refused_in_plan_and_execution(self):
+        for extra in ([], ["--dry-run"]):
+            argv = ["provision", "--wg", "RAN1", "--phase", "3", *extra]
+            with self.subTest(extra=extra), patch.object(sys, "argv", argv), \
+                 patch.object(self.module, "preflight", return_value=[]), \
+                 patch.dict(os.environ, NEO4J_PASSWORD="-fixture-only"), \
+                 patch.object(self.module, "docker") as docker, \
+                 patch.object(self.module, "print", create=True) as output, \
+                 patch.object(self.module, "prepare_volumes") as prepare:
+                self.assertEqual(self.module.main(), 1)
+            prepare.assert_not_called()
+            docker.assert_not_called()
+            self.assertIn("NEO4J_PASSWORD", str(output.call_args_list))
+            self.assertNotIn("fixture-only", str(output.call_args_list))
+
     def test_cli_repeated_additional_phase_is_part_of_the_plan_without_starting_docker(self):
         argv = ['provision', '--wg', 'RAN1', '--phase', '3', '--additional-phase', '1',
                 '--additional-phase', 'phase-2', '--dry-run']

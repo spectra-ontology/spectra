@@ -15,7 +15,7 @@
 | 2 | `audit_domain_vocab_4_layer.py` | `scripts/common/data-integrity/` | ⑤ ⑦ | L1/L2 문자열 · L3 규칙 번호/키워드 · L4 사전 읽기/커버리지 조건 |
 | 3 | `audit_capability_mapping_coverage.py` | `scripts/tsg/RAN/domain-vocab/` | ⑤ ⑦ | L4 사전 critical term coverage (12 critical term × 6 dict) |
 | 4 | `audit_answer.py` | `scripts/capability/answer/answer_pipeline/` | ⑤ | 답변 본문·원장 Rule 자동 검증 (per answer — 검사하는 Rule 집합의 정본은 도구 자신의 `"rule"` 필드) |
-| 5 | `test_retrieve.py` | `scripts/capability/answer/answer_pipeline/` | ⑤ | integration tests (domain vocab + chapter context + catalog enum + cross-WG + Feature catalog) |
+| 5 | `test_retrieve.py` | `scripts/capability/answer/answer_pipeline/` | ⑤ | `--portable` 오프라인 검색 검사 또는 WG별 사전·기능 카탈로그·Qdrant 통합 검사 |
 | 6 | `audit_classtype_coverage.py` | `scripts/tsg/RAN/formal/common/classification/` | ⑤ ⑦ | Qdrant classType + Neo4j label 회귀 0 + baseline 변동 감지 |
 | 7 | `validate_feature_catalog.py` | `scripts/common/ontology/` | ③ ⑤ | Feature catalog IE/section/cap 항목 Qdrant cross-check (self-bias 통제) |
 | 8 | `apply_base_to_ran.py` | `scripts/tsg/RAN/domain-vocab/` | ③ | BASE.json critical group → 5 RAN dict 동기화 (idempotent) |
@@ -38,6 +38,29 @@
 설정 방법은 [사용자 매뉴얼 2절](../../../../common/process/internal_user_manual.md#2-설치-환경과-구축-범위-확인)을 따릅니다.
 `<사이클ID>`와 `<사이클 디렉토리>`는 실제 실행에 맞게 바꿉니다. 사이클 기록은
 `docs/capability/answer/flywheel/cycles/cycle-{NN}-{슬러그}-{날짜}/`에 둡니다.
+
+### 배포 직후 또는 TS 한 건만 구축한 환경
+
+설치한 해석기로 배포본의 규격 선언과 합성 사례를 오프라인에서 검사합니다.
+`test_retrieve.py`는 `unittest discover`에서도 `--portable`과 같은 범위를 실행합니다.
+
+```bash
+"$PY" -B scripts/capability/answer/answer_pipeline/test_retrieve.py --portable
+"$PY" -B scripts/capability/answer/answer_pipeline/test_audit_gates.py --portable
+```
+
+검색 검사는 임시 WG 사전을 추가하기 전후에 같은 질문을 실행합니다.
+`domain_synonyms.json`이 없으면 `generate_answer.py`는 `expanded_queries`에 원래 질문 한 건을
+유지하고 `_domain_vocab.vocab_gaps`에 사전 공백을 기록합니다. 이때 카탈로그 합계가 0인 이유는
+조회 후보가 생성되지 않았기 때문입니다. 조회 기록의 열거 목록이 비어 있으면 이 경우에 해당하며,
+실제로 조회한 결과가 0건이면 해당 목록에 `status=completed`, `count=0`인 행이 남습니다.
+
+### 전체 통합 검사와 개선 주기 감사
+
+옵션 없이 실행하는 `test_retrieve.py`는 RAN1~5의 생성된 사전, 공통 기능 카탈로그,
+ASN.1을 포함한 여러 WG의 Qdrant 컬렉션과 `logs/capability/answer/improvements/q1_retrieval_log.json`을
+사용합니다. 실패·오류·건너뛴 검사가 있으면 이 스크립트의 종료 코드는 1입니다.
+오프라인 검사와 통합 검사 결과는 구분해 기록합니다. 기본 `test_audit_gates.py`에는 개발 환경의 재현 사례도 포함됩니다.
 
 ```bash
 # ⑤ 답변 자동 감사
@@ -74,6 +97,20 @@
 호출·모델 입력 전달·답변의 규칙 적용·별칭 정확성은 해당 코드와 결과를 별도로 대조합니다.
 ⑦의 검사나 실제 적용 확인이 끝나지 않았다면 완료로 기록하지 않고, 해당 항목을 해결한 뒤
 다음 개선 주기를 시작합니다.
+
+<a id="answer-audit-checks"></a>
+### 답변 감사에서 확인할 세 가지
+
+- **규격 번호**에 `38.331에`, `38.141-2에서는`처럼 조사가 붙어도 번호와 분책을 그대로 읽습니다.
+  규격 미적재 주장은 `ABSENCE-RECEIPT`에서 해당 규격의 `corpus_membership_receipts` 판정과
+  현재 코퍼스를 대조합니다. 조항 부재 주장은 Rule 30에서 같은 규격의 목차 조사와 후보 절 열람 기록을 확인합니다.
+- **아래첨자 값**을 살려 인용하세요. R47은 `K<sub>1</sub>`, `K₁`, `K1`을 같은 값으로 대조합니다.
+  구절을 생략할 때는 `[…]` 또는 `[...]`로 표시하세요. 답변 인용 속 `…`와 `...`은
+  원문 문자로 대조합니다. 코퍼스 인용은 생략 전후가 한 번에 조회한 같은 본문과 근거 원장 한 행에
+  원문 순서대로 있어야 합니다. 독립 검토에서는 생략한 조건과 해석까지 원문과 대조합니다.
+- Rule 3·8·33의 **검색 건수**에는 `probes`나 `discovery_probes`의 검색 행과 다른 키에 라벨과 결과를
+  함께 기록한 검색이 포함됩니다. 같은 이름으로 다시 검색해도 각 행을 한 건으로 셉니다.
+  개별 hit, 본문 열람, hit 처분, 재생성 이력은 검색 건수에서 제외합니다.
 
 ---
 

@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from common import WG_LIST_NAMES, HEADERS, data_raw_path, log_path, write_atomic
+from common import WG_LIST_NAMES, source_headers, data_raw_path, log_path, write_atomic
 from email_message_index import index_identities, load_archive_records
 
 # 02의 파싱·필터 로직을 그대로 재사용 (모듈명이 숫자로 시작해 일반 import 불가)
@@ -58,10 +58,11 @@ def fetch_a1(url, max_retries=3, timeout=60):
     COVID 폭증기 주차(예: 2102A_1)는 A1 페이지가 6MB+·fetch 60초+ 걸린다.
     timeout 기본 60초 — 거대 페이지 재대조 시 --timeout 120 권장.
     """
+    headers = source_headers()
     for attempt in range(max_retries):
         _acquire_token()
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=timeout)
+            resp = requests.get(url, headers=headers, timeout=timeout)
             resp.raise_for_status()
             return resp.text
         except requests.HTTPError as e:

@@ -25,6 +25,7 @@ class PortalCompletionTests(unittest.TestCase):
                     redirect_stdout(io.StringIO()), self.assertRaises(RuntimeError):
                 portal.crawl_spec(None, '38.211')
 
+    @patch.dict('os.environ', SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
     def test_remaining_gap_is_failure_even_when_partial_rows_can_be_saved(self):
         with tempfile.TemporaryDirectory() as name:
             output = Path(name) / 'truth.json'
@@ -32,9 +33,10 @@ class PortalCompletionTests(unittest.TestCase):
                     patch.object(portal, 'OUTPUT_PATH', output), \
                     patch.object(portal, 'load_ran_specs', return_value=['38.211']), \
                     patch.object(portal, 'crawl_spec', return_value=([self.row], [2], 3001)), \
-                    patch.object(portal.requests, 'Session', return_value=MagicMock()), \
+                    patch.object(portal.requests, 'Session', return_value=MagicMock()) as session, \
                     patch.object(portal.time, 'sleep'), redirect_stdout(io.StringIO()):
                 self.assertEqual(portal.main(), 1)
+            session.return_value.headers.update.assert_called_once_with({'User-Agent': 'SPECTRA/1.0 (approved)'})
             self.assertEqual(json.loads(output.read_text())['Rel-19'], [self.row])
 
     def test_empty_catalog_fails_before_session_creation(self):

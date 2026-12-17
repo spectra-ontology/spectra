@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import ssl
 from pathlib import Path
 import subprocess
 import tempfile
@@ -17,6 +18,21 @@ import collect_release_finals as collector
 
 
 class SpecVerificationTests(unittest.TestCase):
+    @patch.dict(os.environ, SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
+    def test_collection_and_both_verifiers_send_source_identity_with_verified_tls(self):
+        for fetch in (collector.list_versions, complete.ftp_release_set, finals.ftp_finals):
+            with self.subTest(fetch=fetch.__name__), patch('urllib.request.urlopen') as transport:
+                body = b'<a href="38331-f00.zip">Rel-15</a>'
+                transport.return_value.read.return_value = body
+                transport.return_value.__enter__.return_value.read.return_value = body
+                self.assertTrue(fetch('38.331'))
+                transport.assert_called_once()
+                request, = transport.call_args.args
+                self.assertEqual(request.get_header('User-agent'), 'SPECTRA/1.0 (approved)')
+                context = transport.call_args.kwargs['context']
+                self.assertTrue(context.check_hostname)
+                self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+
     def test_sweep_discovers_multiple_part_specs_before_classification(self):
         for anchor in ('<a href="/38.716-01-01/">multiple part</a>',
                        '<a>38.716-01-01</a>'):

@@ -58,6 +58,7 @@
 # 망 · 프록시는 이 컴퓨터의 설정(http_proxy · https_proxy · no_proxy · PIP_INDEX_URL 등)을 그대로 쓴다.
 # wheel 전송은 SPECTRA_WHEEL_DOWNLOAD_MODE=auto|range|full로 선택한다(기본 auto).
 set -euo pipefail
+export PYTHONUNBUFFERED=1
 umask 077
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -372,7 +373,7 @@ guarded "$PY" "$HERE/install_python_packages.py" --execute --profile "$profile" 
 step "3. .env"
 # stdout은 업무 구축에서만 읽는 runner 경로에 사용한다. 상태 메시지는 stderr에 쓴다.
 stored_runner_config="$("$PY" - "$ROOT/.env" "$smoke" <<'PY'
-import os, re, secrets, stat, sys, tempfile
+import os, re, stat, sys, tempfile
 from pathlib import Path
 env = Path(sys.argv[1])
 if env.is_symlink():
@@ -407,7 +408,7 @@ if os.environ.get("NEO4J_PASSWORD"):
 elif values.get("NEO4J_PASSWORD"):
     print("NEO4J_PASSWORD 는 .env 에 있다", file=sys.stderr)
 else:
-    line = f"NEO4J_PASSWORD={secrets.token_urlsafe(24)}"
+    line = f"NEO4J_PASSWORD={credentials.generate_neo4j_password()}"
     text = (text[:m.start()] + line + text[m.end():]) if m else text.rstrip("\n") + "\n" + line + "\n"
     temporary = None
     try:

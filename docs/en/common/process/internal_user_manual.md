@@ -649,6 +649,10 @@ completion, open the files and check their contents.
 | Retrieval log `retrieval_log.json` | Actual probes, hits, fetched text, external verification, and answer hash |
 | `*_bodies.jsonl` referenced by `full_chunk_reads.bodies_ref` in `retrieval_log.json` | Full retrieved text stored separately. Preserve it with `retrieval_log.json` |
 
+Use the [retrieval log options](../../reference/scripts/capability/answer/README.md#retrieval-records)
+for contents checks, hit dispositions, corpus membership, and regenerations. Record the final
+hash with `--seal-answer` after review.
+
 **Check evidence and conditions together.** The answer audit compares
 citations against the text actually retrieved and the retrieval log. Check
 which normative text from the recorded passages was used and why anything
@@ -657,6 +661,11 @@ applicability condition, read the whole source passage and verify that the
 answer preserves the prerequisites and exceptions. The quotation truncation
 check for introductory condition words and ellipses is advisory. Assess
 meaning by comparing sources and through independent review.
+
+You can render `K<sub>1</sub>` as `K₁`. Mark omitted passages with `[…]`. During independent review,
+check that the remaining text preserves the original conditions and exceptions. To check the layout
+of a formula or table, open the original PDF or render that page with the optional `pdftoppm`
+utility (Ubuntu package `poppler-utils`).
 
 If you extend the implementation, read
 `check_answer_quote_provenance`, `check_fetched_body_consumption`, and
@@ -683,6 +692,13 @@ Inspect `n/a` (not applicable), advisory, and indeterminate audit results as
 well. With `--strict`, the blocking layer determines the command's exit code.
 Check whether claims are valid in meaning through source comparison and
 independent review.
+
+**With only one TS loaded**, vocabulary expansion or catalog matches may be empty if the WG's
+`domain_synonyms.json` is missing or no feature matches the question. For questions that need
+TS 38.331 or ASN.1, document missing evidence alongside any advisories for Rules 16, 19, and 20.
+`probe_entity_partitions.py` checks exact matches on `tdocNumber`, `crNumber`, `specNumber`, and
+`sectionId` in the selected WG. If no record matches, check the loaded scope and identifier,
+then name the spec and release to consult next.
 
 Record final completion only when all four conditions hold.
 

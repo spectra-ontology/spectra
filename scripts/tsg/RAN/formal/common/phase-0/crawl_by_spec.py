@@ -59,9 +59,6 @@ from bs4 import BeautifulSoup
 PROJECT_ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".git").exists())
 
 BASE_URL = "https://portal.3gpp.org/ChangeRequests.aspx"
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-}
 
 # Portal 요청 사이에 쉬는 초. 짧은 간격으로 수천 건을 보내면 IP 가 차단된다
 # (docs/tsg/build/phase-0/README.md 「3GPP Portal IP 차단」). WG 는 하나씩 차례로 돌린다.
@@ -94,6 +91,7 @@ PAGER_TOTAL = re.compile(r'(\d+)\s+items?\s+in\s+(\d+)\s+pages?')
 DATA_ROW_CLASSES = {"rgRow", "rgAltRow"}
 
 sys.path.insert(0, str(PROJECT_ROOT / "scripts" / "common" / "common"))
+from source_http import source_headers  # noqa: E402
 import axis  # noqa: E402 — WG 경로는 axis.tree_path 로만 조립한다
 
 # 마지막 fetch_release 의 spec 별 판정. Phase-11 처럼 모듈을 불러 쓰는 쪽이 실패 뒤에 읽는다.
@@ -205,7 +203,7 @@ def fetch_page(url: str) -> tuple[list[dict], int | None]:
     HTTP 200이어도 표가 없거나, 데이터 행 표지가 있는 행을 CR 한 건으로 읽지 못하면
     응답 구조 오류로 예외를 발생시킨다.
     """
-    resp = requests.get(url, headers=HEADERS, timeout=30)
+    resp = requests.get(url, headers=source_headers(), timeout=30)
     receipt = save_page_receipt(resp, url)
     resp.raise_for_status()
 
@@ -431,7 +429,7 @@ def parse_release_catalog(html: str) -> dict[str, str]:
 def refresh_release_codes() -> dict:
     """공식 Portal의 현재 목록을 읽고 받은 HTTP 본문·URL·UTC·SHA를 검증 기록으로 저장한다."""
     url = BASE_URL + "?q=1"
-    response = requests.get(url, headers=HEADERS, timeout=60)
+    response = requests.get(url, headers=source_headers(), timeout=60)
     raw = response.content
     sha256 = hashlib.sha256(raw).hexdigest()
     directory = PROJECT_ROOT / "logs/common/bootstrap/inputs/portal-releases"

@@ -167,7 +167,8 @@ class InjectionCQBoundaryTests(unittest.TestCase):
             stack.enter_context(patch.object(module, 'RESULTS_DIR', root))
             module._MAN = dict(hard=dict(per_channel_topk_p99={}, global_topk_p99=None),
                                easy=dict(per_spec_cap=None))
-            module.dc.NEO4J_URI, module.dc.NEO4J_AUTH = 'synthetic', None
+            module.dc.NEO4J_URI = 'synthetic'
+            auth = stack.enter_context(patch.object(module.credentials, 'neo4j_auth', return_value=('fixture', 'fixture')))
             module.dc._extract_d_entities = lambda log: {}
             module.dc.build_deliberation_context = lambda log: dict(_deliberation_context=[], _deliberation_threads=[])
             fix = dict(sections=[], specs=[], tdocs=[], resolutions=[])
@@ -178,6 +179,7 @@ class InjectionCQBoundaryTests(unittest.TestCase):
                 stack.enter_context(patch.object(module, f'cq_5_{number}', return_value=verdict))
             drivers = []
             def connect(*args, **kwargs):
+                self.assertEqual(kwargs['auth'], auth.return_value)
                 driver = SimpleNamespace(closed=False)
                 driver.close = lambda: setattr(driver, 'closed', True)
                 drivers.append(driver)
@@ -339,7 +341,8 @@ class InjectionCQBoundaryTests(unittest.TestCase):
             module._E4 = dict(theta=dict(approve={ch: dict(theta=.5) for ch in module.CHANNELS}))
             module._MAN = dict(hard=dict(per_channel_topk_p99={}, global_topk_p99=None), easy=dict(per_spec_cap=None))
             dc = module.dc
-            dc.NEO4J_URI, dc.NEO4J_AUTH = 'synthetic', None
+            dc.NEO4J_URI = 'synthetic'
+            auth = stack.enter_context(patch.object(module.credentials, 'neo4j_auth', return_value=('fixture', 'fixture')))
             dc._MANIFEST = root / 'synthetic_manifest.json'
             dc.QDRANT, dc.EMAIL_COLL = 'http://example.invalid', 'synthetic'
             dc.SEM_CHANNELS = module.CHANNELS
@@ -378,6 +381,7 @@ class InjectionCQBoundaryTests(unittest.TestCase):
                 else: raise AssertionError(cypher)
                 return SimpleNamespace(data=lambda: rows, single=lambda: rows[0] if rows else None)
             def connect(*args, **kwargs):
+                self.assertEqual(kwargs['auth'], auth.return_value)
                 def session(**options):
                     sessions.append(options)
                     return nullcontext(SimpleNamespace(run=query))

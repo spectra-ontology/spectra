@@ -16,6 +16,7 @@ import sys
 
 _PROJECT = Path(__file__).resolve().parents[6]
 sys.path.insert(0, str(_PROJECT / "scripts/common/common"))
+from source_http import source_headers  # noqa: E402
 from email_fetch_status import FAILED_FILE_STATUSES, message_file_status  # noqa: E402
 from email_message_index import archive_code_year_month, load_archive_records  # noqa: E402
 
@@ -55,11 +56,6 @@ def data_processed_path(category: str, wg_key: str) -> Path:
 def log_path(category: str, wg_key: str) -> Path:
     return WORKSPACE_ROOT / "logs" / category / get_tsg_group(wg_key) / wg_key
 
-
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-                  '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-}
 
 BASE_URL = "https://list.etsi.org"
 

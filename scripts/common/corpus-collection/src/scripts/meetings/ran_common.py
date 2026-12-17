@@ -7,6 +7,7 @@ RAN2~RAN5 회의문서(Docs, Report) URL을 수집하여 aria2c 입력 파일을
 """
 
 import re
+import sys
 import time
 import os
 import tempfile
@@ -16,14 +17,16 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, unquote, urlsplit, parse_qsl
 
+WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(WORKSPACE_ROOT.parent / "common"))
+from source_http import source_headers  # noqa: E402
+
 
 def _get_tsg_group(wg_name):
     """WG → TSG 그룹 매핑 (common.py와 동일)."""
     if wg_name in {'RAN1','RAN2','RAN3','RAN4','RAN5'}: return 'tsg_ran'
     if wg_name in {'TSG_RAN'}: return 'plenary'
     raise ValueError(f"Unknown WG: {wg_name}")
-
-WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
 
 # Request settings
 TIMEOUT = 30
@@ -53,9 +56,10 @@ def write_text_atomic(path, content):
 
 def fetch_directory_listing(url, retry=RETRY_COUNT):
     """Fetch and parse HTML directory listing"""
+    headers = source_headers()
     for attempt in range(retry):
         try:
-            response = requests.get(url, timeout=TIMEOUT)
+            response = requests.get(url, headers=headers, timeout=TIMEOUT)
             if response.status_code in (404, 403):
                 raise RuntimeError(f'HTTP {response.status_code} listing unavailable: {url}')
             response.raise_for_status()

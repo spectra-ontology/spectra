@@ -11,9 +11,9 @@ import time
 from urllib.parse import unquote, urlsplit
 
 if __package__:
-    from .source_http import describe_request_failure, describe_response_failure
+    from .source_http import describe_request_failure, describe_response_failure, source_headers
 else:
-    from source_http import describe_request_failure, describe_response_failure
+    from source_http import describe_request_failure, describe_response_failure, source_headers
 
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_SELECTION_BYTES = 256 * 1024 * 1024
@@ -123,6 +123,7 @@ def download_verified(session, url, destination, pin, *, timeout=120, attempts=1
     parsed = urlsplit(url)
     _require(parsed.scheme == "https" and parsed.netloc == "www.3gpp.org" and
              not parsed.query and not parsed.fragment, "selected download requires official HTTPS")
+    headers = source_headers()
     expected_url = Request("GET", url).prepare().url
     destination = Path(destination)
     _require(not destination.is_symlink(), "selected download destination is a symlink")
@@ -134,7 +135,8 @@ def download_verified(session, url, destination, pin, *, timeout=120, attempts=1
     for attempt in range(1, attempts + 1):
         temporary = None
         try:
-            with session.get(url, timeout=timeout, stream=True, verify=True, allow_redirects=False) as response:
+            with session.get(url, headers=headers, timeout=timeout, stream=True, verify=True,
+                             allow_redirects=False) as response:
                 _require(response.url == expected_url, "selected source response URL differs from the requested URL")
                 status = response.status_code
                 if status in (408, 429) or 500 <= status < 600:

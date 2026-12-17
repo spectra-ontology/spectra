@@ -95,6 +95,38 @@ def _lines(res):
 class TestAuditReceiptBoundaries(unittest.TestCase):
     """An invalid receipt or a sibling collection cannot establish grounding."""
 
+    def test_attached_particles_keep_the_spec_and_its_part_in_absence_checks(self):
+        for spec, particle in (("38.331", "에"), ("38.331", "에는"), ("38.141-2", "에서")):
+            with self.subTest(spec=spec, particle=particle):
+                claim = f"TS {spec}{particle} 해당 조항이 없다."
+                trail = _ledger(cid="—", span="—", status="미적재", claim=claim)
+                row = {"spec": spec, "verdict": "OUT"}
+                log = {"corpus_membership_receipts": {"records": [row]}}
+                with patch.object(aa, "_qdrant_identifier_hits", return_value=[]) as live:
+                    self.assertTrue(aa.check_absence_receipts(trail, log)["passed"])
+                    live.assert_called_once_with(spec)
+                self.assertTrue(aa.check_unprobed_absence_claims(f"{spec}은 코퍼스에 없음", log)["passed"])
+                row["verdict"] = "IN"
+                self.assertFalse(aa.check_absence_receipts(trail, log)["passed"])
+                sweep = {"spec": spec, "sections_enumerated": 1, "candidates_read": ["1"]}
+                self.assertTrue(aa.check_rule_30_clause_absence_toc_sweep(
+                    claim, {"toc_sweep": sweep})["passed"])
+                sweep["spec"] = "38.999"
+                self.assertFalse(aa.check_rule_30_clause_absence_toc_sweep(
+                    claim, {"toc_sweep": sweep})["passed"])
+
+    def test_spec_boundaries_reject_embedded_ids_and_longer_numbers(self):
+        self.assertEqual(aa._SPEC_NUM_RE.findall(
+            "38.331에 138.331과 X38.331 38.3310은 38.331A 38.331_"), ["38.331"])
+        trail = "## Granularity ledger\n## Adversarial counterexample\n38.331에서 확인했다."
+        self.assertTrue(aa.check_audit_trail_quant_grounding(trail)["passed"])
+        for invalid in ("38.3310에서", "38.331초", "38.331밀리초를"):
+            self.assertFalse(aa.check_audit_trail_quant_grounding(
+                trail.replace("38.331에서", invalid))["passed"])
+        self.assertEqual(aa._SPEC_NUM_RE.findall(
+            "TS38.331에 TR38.999에서는 TS38.141-2로부터 38.331초 38.331밀리초를"),
+            ["38.331", "38.999", "38.141-2"])
+
     def test_external_grounding_status_uses_shared_token_boundaries(self):
         cases = (
             ("web:source-1", "loaded", False),
@@ -329,6 +361,49 @@ class TestRule33TriState(unittest.TestCase):
 class TestRule33ReaderShapes(unittest.TestCase):
     """중첩 hits·top_chunkId·targeted_fetch 등 검색·확보 기록 형식의 처리를 검사한다."""
 
+    def test_probe_totals_exclude_named_metadata_and_body_read_records(self):
+        log = {"probes": [{"name": f"p{i}", "query": "fixture", "hit_count": 1}
+                          for i in range(24)],
+               "provenance": {"regenerations": [{"name": "first"}]},
+               "full_chunk_reads": {"records": [{"chunkId": OTHER}]},
+               "web_verification": [{"query": "source", "hits": []}],
+               "toc_sweep": {"query": "sections", "hit_count": 0},
+               "case": {"name": "fixture"}}
+        self.assertEqual(aa._collect_probe_hit_lists(log), ([], 24))
+        self.assertEqual(aa._zero_hit_probe_labels(log), ([], 24))
+        self.assertEqual(aa._capability_spec_probe_hits(log, "38.999"), ([], 24))
+        for gate in (_run, lambda data: aa.check_rule_3_zero_hit_gap_disclosure("", data),
+                     lambda data: aa.check_rule_8_capability_probe_disclosure("", data)):
+            self.assertIn("probe 레코드 24건", gate(log)["note"])
+
+    def test_nested_hits_and_custom_search_rows_count_once_per_search(self):
+        log = {"batch": {"probes": [
+            {"name": "repeat", "filter": {"name": "test", "specNumber": "38.999"},
+             "hits": [{"chunkId": HIT, "name": "named hit", "hit_count": 0}]},
+            {"name": "repeat", "hits": []}]},
+            "extra": [{"query": "other", "top_chunkId": OTHER}],
+            "unnamed": {"hits": [{"chunkId": SIB}]}}
+        self.assertEqual(aa._collect_probe_hit_lists(log),
+                         ([("repeat", [HIT]), ("other", [OTHER]), ("unnamed", [SIB])], 3))
+        self.assertEqual(aa._zero_hit_probe_labels(log), (["repeat"], 3))
+        self.assertEqual(aa._capability_spec_probe_hits(log, "38.999"), ([("repeat", 1)], 3))
+        self.assertFalse(_run(log)["passed"])
+
+    def test_named_search_batch_keeps_individual_zero_hit_records(self):
+        log = {"batch": {"name": "batch", "results": [
+            {"name": "p1", "hits": []}, {"name": "p2", "hits": []}]},
+            "custom": [{"query": "find", "count": 0}],
+            "metadata": {"name": "batch", "count": 7}}
+        self.assertEqual(aa._zero_hit_probe_labels(log), (["p1", "p2", "find"], 3))
+        self.assertEqual(aa._collect_probe_hit_lists(log), ([], 3))
+        self.assertFalse(aa.check_rule_3_zero_hit_gap_disclosure("", log)["passed"])
+
+    def test_grounding_probes_are_searches_not_body_reads(self):
+        for result in ({"top_chunkId": HIT}, {"hits": [{"chunkId": HIT}]}):
+            log = {"grounding_probes": [{"name": "query", **result}]}
+            self.assertEqual(aa._collect_probe_hit_lists(log), ([("query", [HIT])], 1))
+            self.assertFalse(_run(log)["passed"])
+
     def test_hits_read_from_nested_records(self):
         log = {"probes": [{"name": "p1", "top_hits": [{"chunkId": HIT, "score": 0.9}]}]}
         self.assertFalse(_run(log)["passed"], "🔴 중첩 레코드 shape 의 hit 을 못 읽음")
@@ -532,11 +607,11 @@ def _grounded_log(body=BODY, cid=HIT):
     return {"grounding_chunks_ts_asn1": [{"chunkId": cid, "verbatim": body}]}
 
 
-def _ledger(cid=HIT, span=QUOTED, status="적재"):
+def _ledger(cid=HIT, span=QUOTED, status="적재", claim="두 PUCCH 전송 허용"):
     return ("## Claim-Grounding Ledger\n\n"
             "| claim | chunkId | verbatim span | status |\n"
             "|---|---|---|---|\n"
-            f"| 두 PUCCH 전송 허용 | `{cid}` | {span} | {status} |\n")
+            f"| {claim} | `{cid}` | {span} | {status} |\n")
 
 
 class TestR47QuoteProvenance(unittest.TestCase):
@@ -557,6 +632,89 @@ class TestR47QuoteProvenance(unittest.TestCase):
         res = aa.check_answer_quote_provenance(
             f'> "{QUOTED}" [38.213 §9.2]\n', _grounded_log(), _ledger())
         self.assertTrue(res["passed"], res["violations"][:2])
+
+    def test_subscript_presentation_keeps_the_entire_value(self):
+        source = "The receiver shall retain the value N<sub>RB</sub> for interval K<sub>1</sub>"
+        log = _grounded_log(body=source)
+        self.authoritative_body = source
+        for token in ("K1", "K₁", "K<sub>1</sub>"):
+            quote = f"The receiver shall retain the value NRB for interval {token}"
+            with self.subTest(token=token):
+                self.assertTrue(aa.check_answer_quote_provenance(
+                    f'> "{quote}"', log, _ledger(span=source))["passed"])
+                self.assertTrue(aa.check_claim_grounding(_ledger(span=quote), log)["passed"])
+        for wrong in ("N", "NRA", "N<sub>RB", "N<sup>RB</sup>", "N…"):
+            quote = source.replace("N<sub>RB</sub>", wrong)
+            with self.subTest(wrong=wrong):
+                self.assertFalse(aa.check_answer_quote_provenance(
+                    f'> "{quote}"', log, _ledger(span=source))["passed"])
+
+    def test_short_omission_fragments_need_one_ordered_body_and_ledger_row(self):
+        left, right = "The receiver shall retain", "the configured interval."
+        source = f"{left} its state throughout {right}"
+        log = _grounded_log(body=source)
+        self.authoritative_body = source
+        for mark in ("[…]", "[...]"):
+            quote = f"{left} {mark} {right}"
+            for row in (source, quote):
+                with self.subTest(quote=quote, row=row):
+                    self.assertTrue(aa.check_answer_quote_provenance(
+                        f'> "{quote}" [TS 38.999 §1]', log, _ledger(span=row))["passed"])
+                    self.assertTrue(aa.check_claim_grounding(_ledger(span=quote), log)["passed"])
+            self.assertFalse(aa.check_answer_quote_provenance(
+                f'> "{quote}"', log, _ledger(span=left))["passed"])
+        for quote in (f"{right} […] {left}", f"{left} […] a fabricated interval.",
+                      f"{left} {right}", f"{left} … {right}", f"{left} ... {right}"):
+            with self.subTest(quote=quote):
+                self.assertFalse(aa.check_answer_quote_provenance(
+                    f'> "{quote}"', log, _ledger(span=quote))["passed"])
+        # Even two observations of the same chunk cannot supply opposite halves.
+        log = {"probes": [{"hits": [{"chunkId": HIT, "text": part} for part in (left, right)]}]}
+        self.authoritative_body = ""
+        quote = f"{left} […] {right}"
+        self.assertFalse(aa.check_answer_quote_provenance(
+            f'> "{quote}"', log, _ledger(span=quote))["passed"])
+
+    def test_subscript_must_survive_quote_and_omission_boundaries(self):
+        prefix = "The receiver shall retain the value of the interval "
+        body = prefix + "K<sub>12</sub> before reporting."
+        for wrong in ("K", "K1", "K₁", "K¹²", "K1 […] before reporting."):
+            with self.subTest(wrong=wrong):
+                self.assertFalse(aa._quote_in_body(prefix + wrong, body))
+        self.assertTrue(aa._quote_in_body(prefix + "K₁₂", body))
+        self.assertTrue(aa._quote_in_body(prefix + "K12 […] reporting.", body))
+        for source in ("K<sub>1,<sub>2</sub></sub>", "K</sub><sub>1"):
+            self.assertFalse(aa._quote_in_body(prefix + "K1", prefix + source))
+        self.assertTrue(aa._quote_in_body(prefix + "K1", body + " " + prefix + "K<sub>1</sub>"))
+
+    def test_compound_indices_and_superscript_letters_are_distinct(self):
+        prefix = "The receiver shall retain the value of the interval "
+        for index, wrong in (("1,2", "K1"), ("1-2", "K1"), ("i", "Kⁱ"), ("x", "Kˣ")):
+            source = prefix + f"K<sub>{index}</sub> before reporting."
+            self.authoritative_body = source
+            log = _grounded_log(body=source)
+            for token, expected in (("K" + index, True), (wrong, False),
+                                    (wrong + " […] before reporting.", False)):
+                with self.subTest(index=index, token=token):
+                    result = aa.check_answer_quote_provenance(
+                        f'> "{prefix}{token}"', log, _ledger(span=source))
+                    self.assertEqual(result["passed"], expected, result)
+
+    def test_mixed_language_ellipsis_keeps_the_english_clause_and_literal_index(self):
+        prefix = "The receiver shall retain the value of the interval parameter"
+        source = prefix + "[2] as specified in the original."
+        self.authoritative_body = source
+        for suffix in ("[1]", "[1] … 중략 … the original."):
+            quote = prefix + suffix
+            text = f'> "{quote}"'
+            self.assertEqual(aa._answer_quote_spans(text), [(quote, f'"{quote}"')])
+            self.assertFalse(aa.check_answer_quote_provenance(
+                text, _grounded_log(body=source), _ledger(span=source))["passed"])
+
+    def test_bare_ellipsis_is_literal_in_source_and_quotation(self):
+        source = "The fixture lists the permitted values as { 1, 2, ..., 8 }."
+        self.assertTrue(aa.check_answer_quote_provenance(
+            f'> "{source}"', _grounded_log(body=source), _ledger(span=source))["passed"])
 
     def test_spliced_quote_absent_from_every_body_fails_and_names_itself(self):
         """확보 본문에 없는 인용문을 위반으로 검출하고 해당 문장을 표시한다."""
@@ -1962,8 +2120,10 @@ class TestSpanTransportNormalization(unittest.TestCase):
         cells = aa._parse_ledger_rows("| a | b | c | d |")
         self.assertEqual([["a", "b", "c", "d"]], cells)
 
-    def test_answer_side_and_ledger_side_share_one_elision_spelling(self):
-        """두 쪽이 각자 정규식을 들고 있으면 드리프트가 조용히 생긴다."""
+    def test_explicit_elision_is_shared_and_legacy_ledger_is_readable(self):
+        for marker in ("[…]", "[...]"):
+            for pattern in (aa._ELISION_RE, aa._QUOTE_ELISION_RE):
+                self.assertEqual(["a", "b"], pattern.split(f"a {marker} b"))
         self.assertEqual(["a", "b"], aa._ELISION_RE.split("a … b"))
         self.assertEqual(["a", "b"], aa._ELISION_RE.split("a ... b"))
 

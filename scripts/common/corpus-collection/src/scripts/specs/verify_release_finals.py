@@ -13,12 +13,12 @@ Ontology: 없음. Cycle: 없음. LLM 호출: 없음.
 import argparse, io, re, ssl, sys, urllib.request, zipfile, random
 from pathlib import Path
 
-from collect_release_finals import SPEC_NUMBER_PATTERN, is_nr_version, is_release_filename, release_finals, zip_ok
+from collect_release_finals import (SPEC_NUMBER_PATTERN, is_nr_version, is_release_filename,
+                                    release_finals, source_headers, zip_ok)
 from verify_completeness_all import disk_release_set
 
 WORKSPACE = Path(__file__).resolve().parents[3]
 SPECS_ROOT = WORKSPACE / "data" / "data_raw" / "specs"
-UA = {"User-Agent": "Mozilla/5.0"}
 CTX = ssl.create_default_context()
 
 
@@ -49,7 +49,8 @@ def ftp_finals(spec):
     num = spec.replace(".", "")
     series = spec.split(".")[0]
     url = f"https://www.3gpp.org/ftp/Specs/archive/{series}_series/{spec}/"
-    html = urllib.request.urlopen(urllib.request.Request(url, headers=UA), context=CTX, timeout=60).read().decode("utf-8", "replace")
+    request = urllib.request.Request(url, headers=source_headers())
+    html = urllib.request.urlopen(request, context=CTX, timeout=60).read().decode("utf-8", "replace")
     vers = sorted(set(re.findall(rf"{num}-([a-z0-9]{{3}})\.zip", html, re.I)))
     finals = release_finals(vers)
     if not finals:

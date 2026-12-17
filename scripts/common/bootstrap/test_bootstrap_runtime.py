@@ -56,6 +56,20 @@ class DoctorExecutionModeTests(unittest.TestCase):
             stack.enter_context(redirect_stdout(io.StringIO()))
             return doctor.main(), mocks
 
+    def test_neo4j_password_checked_only_for_the_database_being_started(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(doctor.credentials, "ENV_FILE") as path, \
+             patch.object(doctor.credentials, "env_file_values", return_value={"NEO4J_PASSWORD": "-private-test"}):
+            path.exists.return_value = True
+            for value, smoke, expected in [
+                ("", False, "FAIL"), ("-private-test", False, "FAIL"),
+                ("valid-private-test", False, "OK"), ("-private-test", True, "OK"),
+            ]:
+                os.environ["NEO4J_PASSWORD"] = value
+                report = doctor.Report()
+                doctor.check_env(report, smoke=smoke)
+                self.assertEqual(report.count(expected), 1)
+                self.assertNotIn("private-test", str(report.rows))
+
     def test_local_environment_check_does_not_read_or_call_child_cli(self):
         code, checks = self.run_doctor('--no-network', agent_fails=True)
         self.assertEqual(code, 0)
@@ -775,6 +789,28 @@ class CheckpointTests(unittest.TestCase):
                 # A reparented zombie has exited; its final reap belongs to the system's init.
                 if state.exists():
                     self.assertEqual(state.read_text().split(")", 1)[1].split()[0], "Z")
+
+    def test_child_progress_reaches_both_logs_before_exit(self):
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+            root = Path(directory)
+            output = stack.enter_context(patch.object(sys, "stdout"))
+            stack.enter_context(patch.object(runner, "PROJECT_ROOT", root))
+            stack.enter_context(patch.object(runner, "STEP_LOG_DIR", root / "steps"))
+            stack.enter_context(patch.object(runner, "command", return_value=["fixture"]))
+            stack.enter_context(patch.object(runner, "child_env", return_value={"NEO4J_PASSWORD": "fixture-only"}))
+
+            def stream(cmd, record, **options):
+                self.assertEqual(options["env"]["PYTHONUNBUFFERED"], "1")
+                record("batch 1 fixture-only\n")
+                line = output.write.call_args.args[0]
+                output.flush.assert_called()
+                self.assertNotIn("fixture-only", line)
+                self.assertIn("batch 1", line)
+                self.assertTrue((root / "steps/sample.log").read_text().endswith(line))
+                return 0
+
+            stack.enter_context(patch.object(runner, "stream_command", side_effect=stream))
+            self.assertEqual(runner.run_step(SimpleNamespace(key="sample"))[0], 0)
 
     def test_qdrant_stage_uses_checked_project_despite_inherited_override(self):
         step = next(s for s in stage_graph.expand(stage_graph.load()) if s.stage_id == "infra.qdrant")

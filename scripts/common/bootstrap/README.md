@@ -178,7 +178,9 @@ CQ 판정은 해당 단계의 원래 검증 절차로 확인합니다.
 실제 회사 생성과 기대 식별정보 계산에 함께 적용되며, 구축 시작 후에는 고정됩니다.
 TSG_RAN의 영향 계산에는 RAN1~5를 함께 선택합니다.
 
-외부 도구는 aria2c·7z(또는 7za)·soffice(또는 libreoffice)·pandoc·docker compose가 필요합니다.
+[설치 안내 2.2절](../../../docs/common/process/internal_install_guide.md#22-docker를-연결한다)의
+패키지 목록에 따라 aria2c·7z(또는 7za)·LibreOffice·Pandoc·Docker Compose를 준비하세요.
+Ubuntu에서는 Python에서 LibreOffice를 호출하는 `python3-uno`와 압축을 푸는 `libarchive13`도 필요합니다.
 RAN1·RAN4의 Phase 2 보고서 파서가 수식을 처리하도록 pandoc을 필수로 준비합니다.
 CPU 프로필은 CPython 3.10·Linux x86_64·glibc 2.28 이상에서 지원하며,
 `doctor.py`가 공식 CPU torch와 CPU 장치 조건을 확인하면 OK로 기록합니다.

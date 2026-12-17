@@ -712,10 +712,12 @@ class InputContracts(unittest.TestCase):
         acquired=[];calls=[]
         class HTTPError(Exception): pass
         def get(*a,**kw):
+            self.assertEqual(kw["headers"], {"User-Agent": "SPECTRA/1.0"})
             calls.append(1)
             if len(calls)<3: raise OSError("temporary")
             return NS(content=b"ok",encoding="utf-8",raise_for_status=lambda:None)
-        env={"_acquire_token":lambda:acquired.append(1),"requests":NS(get=get,HTTPError=HTTPError),"HEADERS":{},"time":NS(sleep=lambda _:None)}
+        env={"_acquire_token":lambda:acquired.append(1),"requests":NS(get=get,HTTPError=HTTPError),
+             "source_headers":lambda: {"User-Agent":"SPECTRA/1.0"},"time":NS(sleep=lambda _:None)}
         self.assertEqual(function(path,"fetch_with_rate_limit",env)("unused"),(b"ok","utf-8"))
         self.assertEqual(len(acquired),3)
 

@@ -40,6 +40,21 @@ class SourceIdentityTests(unittest.TestCase):
         os.environ[setting] = ""
         self.assertEqual(source_http.source_user_agent(), "SPECTRA/1.0")
 
+    def test_pinned_transfer_resolves_dotenv_label_and_preserves_proxy_and_ca(self):
+        label = "SPECTRA/1.0 (approved)"
+        self.dotenv.write_text(f"{source_http.SOURCE_USER_AGENT_ENV}='{label}'\n", encoding="utf-8")
+        os.environ.update(HTTPS_PROXY="http://proxy.invalid:8080", REQUESTS_CA_BUNDLE="/fixture/ca.pem")
+        pin = {"bytes": 3, "sha256": hashlib.sha256(b"abc").hexdigest()}
+        with requests.Session() as session, \
+                patch("requests.adapters.HTTPAdapter.send", side_effect=requests.exceptions.ProxyError()) as send, \
+                self.assertRaisesRegex(ValueError, "프록시"):
+            collection_sources.download_verified(session, "https://www.3gpp.org/ftp/fixture.zip",
+                                                  self.dotenv.parent / "fixture.zip", pin)
+        send.assert_called_once()
+        self.assertEqual(send.call_args.args[0].headers["User-Agent"], label)
+        self.assertEqual(send.call_args.kwargs["proxies"]["https"], os.environ["HTTPS_PROXY"])
+        self.assertEqual(send.call_args.kwargs["verify"], os.environ["REQUESTS_CA_BUNDLE"])
+
     def test_disallowed_values_are_rejected_without_echoing(self):
         for value in ("curl/7.0", "Mozilla/5.0 (SPECTRA)", "SPECTRA/1.0\r\nX-Secret: fake-private-value",
                       "SPECTRA/1.0 (example/credential)", "SPECTRA/1.0 (" + "a" * 41 + ")"):
@@ -127,6 +142,7 @@ class SourceDiagnosticsTests(unittest.TestCase):
         self.assertNotIn("fixture-secret", detail)
         self.assertNotIn("example.invalid", detail)
 
+    @patch.dict(os.environ, SPECTRA_HTTP_USER_AGENT="SPECTRA/1.0 (approved)")
     def test_pinned_download_does_not_retry_auth_challenge_or_publish_partial_file(self):
         url = "https://www.3gpp.org/ftp/fixture.zip"
         pin = {"bytes": 3, "sha256": hashlib.sha256(b"abc").hexdigest()}
@@ -138,5 +154,6 @@ class SourceDiagnosticsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "HTTP 407.*Proxy-Authenticate 있음") as raised:
                 collection_sources.download_verified(session, url, dest, pin, attempts=3)
             self.assertNotIn("fixture-secret", str(raised.exception))
-            session.get.assert_called_once()
+            session.get.assert_called_once_with(url, headers={"User-Agent": "SPECTRA/1.0 (approved)"},
+                                                timeout=120, stream=True, verify=True, allow_redirects=False)
             self.assertEqual(list(dest.parent.iterdir()), [])

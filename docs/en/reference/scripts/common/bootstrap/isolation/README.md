@@ -21,9 +21,9 @@ The inner daemon uses `10.253.0.1/24` for its default bridge and assigns `/24` s
 
 A `/workspace` alias for `/work` inside DinD makes the Compose bind source resolve to the same named volume. A bind-mount probe compares file hashes to verify that the runner and daemon resolve identical `/workspace/...` paths to the same content.
 
-The [Ubuntu Dockerfile](../../../../../../../scripts/common/bootstrap/isolation/ubuntu2204.Dockerfile.txt) builds with an empty context and installs Python 3.10, LibreOffice, libarchive, development headers, the Docker CLI, and Compose from scratch. `install-python` copies only the canonical `requirements.txt` and installation scripts listed in `PYTHON_SOURCE_PATHS` to a dedicated directory in the new repository volume. It records and verifies per-file SHA-256 digests, then installs the pinned pip version and runs `install_python_packages.py` in a separate virtual environment. If ordinary pip transfer fails, the bounded wheel path verifies official PyPI digests. After installation the helper records `pip check` and the installed package inventory. It does not copy the original `.env`, virtual environment, model cache, corpus, or databases.
+The [Ubuntu Dockerfile](../../../../../../../scripts/common/bootstrap/isolation/ubuntu2204.Dockerfile.txt) uses an empty build context and installs Python 3.10, LibreOffice with `python3-uno`, libarchive, development headers, the Docker CLI, and Compose. The `install-python` step copies only `requirements.txt` and the installer sources listed in `PYTHON_SOURCE_PATHS` to the new volume and verifies each file's SHA-256 digest. The original `.env`, virtual environment, model cache, corpus, and databases stay on the host. It installs the pinned pip version in a separate virtual environment and uses `--profile cpu` for both package installation and verification. The CPU-only PyTorch wheel targets CPython 3.10 on Linux x86_64.
 
-Set `SPECTRA_PYTHON_DOWNLOAD_MODE=bounded` to start with bounded transfer. Set `SPECTRA_PYTHON_DOWNLOAD_MODE=pip` for ordinary pip using a separate package index approved by your organization. The installed inventory is saved at `/workspace/python-package-inventory.json` in the new volume.
+With `SPECTRA_PYTHON_DOWNLOAD_MODE` set to the default `auto` or to `bounded`, the installer verifies and caches the official CPU wheel before resolving dependencies, then verifies and installs the remaining wheels. The `pip` mode also uses the pinned official CPU wheel for PyTorch. The inventory at `/workspace/python-package-inventory.json` records the installed packages and the result of `pip check`.
 
 For a network with its own CA, start a new trial with `prepare --ca-cert`. Before any Docker operation the helper checks the public PEM format, expiration, and 1 MiB size limit and records its content hash and installation order. Only the public CA certificate is retained with the receipt. Private keys and unrelated content are refused.
 
@@ -42,17 +42,16 @@ For an existing runner, `--step trust-ca --ca-cert /approved/public-ca.crt` regi
 
 The helper installs pinned pip 26.2.2 first and enables resuming large wheels with `PIP_DEFAULT_TIMEOUT=120` and `PIP_RESUME_RETRIES=10`. The observed transfer interruption with fresh Ubuntu's pip 22.0.2 and the later install outcome are logged separately. The Hugging Face cache is a new directory at `/workspace/hf-home`.
 
-For networks that interrupt large responses, resolve dependencies with pip first, then fetch individual wheels. Run the following manual retry **inside the trial runner prepared by `install-python`**. Set `SPECTRA_BOOTSTRAP_TOOLS` to the value of `python_bootstrap_source.runner_root` in the host receipt. That path is `/workspace/python-bootstrap-tools/<source contract SHA-256>` and contains the installer scripts even before copying the whole repository. `prefetch_python_wheels.py` plans by default and downloads with `--execute`. It checks each pip URL and SHA-256 against the official PyPI filename, URL, size, and digest, journals transfer parts, and verifies the complete file.
+If a wheel transfer stops, retry **inside the runner prepared by `install-python`** with the same CPU profile and cache. Set `SPECTRA_BOOTSTRAP_TOOLS` to `python_bootstrap_source.runner_root` from the host receipt. The commands use the verified installer sources and `requirements.txt` in that directory.
 
 ```bash
-source /workspace/preflight-venv/bin/activate
-: "${SPECTRA_BOOTSTRAP_TOOLS:?검증 기록의 python_bootstrap_source.runner_root를 지정한다}"
-python -m pip install requests==2.32.5 filelock==4.1.0
-python -m pip install --dry-run --ignore-installed --report /workspace/python-resolution.json -r /workspace/preflight-requirements.txt
-python -B "$SPECTRA_BOOTSTRAP_TOOLS/scripts/common/bootstrap/prefetch_python_wheels.py" --report /workspace/python-resolution.json --wheelhouse /workspace/fresh-wheel-cache --execute --receipt /workspace/python-wheelhouse-receipt.json
-python -m pip install --no-index --find-links /workspace/fresh-wheel-cache -r /workspace/preflight-requirements.txt
-python -m pip check
-python -B "$SPECTRA_BOOTSTRAP_TOOLS/scripts/common/bootstrap/collect_python_inventory.py" --requirements /workspace/preflight-requirements.txt --output /workspace/python-package-inventory.json
+PY=/workspace/preflight-venv/bin/python
+: "${SPECTRA_BOOTSTRAP_TOOLS:?Set this to python_bootstrap_source.runner_root from the receipt}"
+tools="$SPECTRA_BOOTSTRAP_TOOLS/scripts/common/bootstrap"
+"$PY" -B "$tools/install_python_packages.py" --profile cpu --mode bounded --execute \
+  --cache-root /workspace/python-downloads &&
+"$PY" -B "$tools/collect_python_inventory.py" --profile cpu \
+  --output /workspace/python-package-inventory.json
 ```
 
 The model downloader also supports bounded HTTPS while retaining the pinned file list and content digests. Run the next command **from the repository root inside the runner, after copying in a separate source bundle**. `download_pinned_model.py` is not among the files copied for Python installation. It keeps the existing branch ref, creates the pinned commit snapshot and relative blob links, and uses the same per-blob locks as Hugging Face. On resume it rechecks the bytes of completed pieces.

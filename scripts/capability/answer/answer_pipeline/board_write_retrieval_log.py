@@ -19,16 +19,20 @@ LLM 호출 없이 파일 기록만 수행한다.
     python3 board_fetch_chunks.py --spec fetch_spec.json --out case_chunks.json
     python3 board_write_retrieval_log.py --chunks case_chunks.json --log "path/to/case/retrieval_log.json" \
         --probes probes.json --probe-results probe_results.json --web-receipts web_receipts.json
+    python3 board_write_retrieval_log.py --log "path/to/case/retrieval_log.json" \
+        --toc-sweep sweep.json --hit-dispositions hits.json --corpus-membership-receipts membership.json
     python3 board_write_retrieval_log.py --log "path/to/case/retrieval_log.json" --seal-answer
 
---seal-answer는 본문 확정 후 답변 해시를 기록한다. 기존 해시와 다른 값으로 갱신하려면
-재생성 레코드의 answer_sha256_after가 새 해시와 일치해야 한다.
+--seal-answer만 본문 확정 후 provenance에 답변 해시를 기록한다. 재생성한 경우
+--regenerations로 사유·재실행한 probe 이름·새 본문의 answer_sha256_after를 추가한 뒤
+감사와 독립 검토를 거쳐 봉인한다. 네 가지 감사 입력은 --chunks와 함께 쓰거나
+기존 로그에 따로 기록할 수 있다. 재생성 이력은 누적하고 그 외에는 지정한 항목을 교체한다.
 --reference-receipt TARGET_POINTER SOURCE_FILE SOURCE_POINTER는 선택한 과거 JSON이
 기존 실행 기록의 값·타입·키 순서와 같을 때 상대경로·해시 참조로 바꾼다.
 --dry-run으로 변경 계획을 먼저 확인할 수 있다. 원본 실행 기록은 그대로 유지한다."""
 from __future__ import annotations
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 
 import argparse
 import hashlib
@@ -71,6 +75,8 @@ ANSWER_HASH_NORMALIZATION = "none (raw file bytes)"
 
 # R50이 해시를 대조하는 답변 파일 이름. *_audit_trail.md는 별도 감사 기록이다.
 PRIMARY_ANSWER_NAME = "01_spectra_answer.md"
+ANSWER_BINDING_KEYS = ("answer_ref", "answer_sha256", "answer_hash_normalization",
+                       "answer_binding_note", "answer_sealed_at")
 
 # 리더는 같은 객체 안의 핸들 토큰과 URL 전체값을 대조한다.
 # 설명이 포함된 출처 문자열과 대조용 URL은 다른 필드로 기록한다.
@@ -259,15 +265,22 @@ def _infra(probes: list | None = None) -> dict:
                                if models else "no resolvable semantic probe profile supplied")}
 
 
-def resolve_answer_path(log_path: Path, explicit) -> tuple:
+def resolve_answer_path(log_path: Path, explicit, prior=None) -> tuple:
     """해시를 기록할 답변 경로와 선택 사유를 반환한다.
 
-    --answer가 있으면 그 경로를 사용한다. 생략하면 로그와 같은 디렉토리의
-    PRIMARY_ANSWER_NAME을 우선하고, 없으면 답변 Markdown 후보가 하나일 때 선택한다.
+    --answer, 기존 봉인 파일, PRIMARY_ANSWER_NAME, 유일한 Markdown 후보 순으로 찾는다.
+    기존 봉인에 파일명이 있으면 같은 디렉토리의 해당 파일만 자동으로 선택한다.
     경로가 없거나 후보가 여러 개면 (None, 사유)를 반환한다."""
     if explicit:
         p = Path(explicit)
         return (p, "explicit --answer") if p.exists() else (None, f"--answer {p} 부재")
+    if isinstance(prior, dict) and prior.get("answer_sha256") and prior.get("answer_ref"):
+        ref = prior["answer_ref"]
+        if isinstance(ref, str) and Path(ref).name == ref and ref != "..":
+            path = log_path.parent / ref
+            if not path.is_symlink() and path.is_file():
+                return path, f"log sibling `{ref}` (기존 봉인)"
+        return None, "기존 봉인 파일을 확인할 수 없음 — --answer로 지정하세요"
     primary = log_path.parent / PRIMARY_ANSWER_NAME
     if primary.exists():
         return primary, f"log sibling `{PRIMARY_ANSWER_NAME}`"
@@ -281,12 +294,12 @@ def resolve_answer_path(log_path: Path, explicit) -> tuple:
                   f"({', '.join(p.name for p in cands[:4])})")
 
 
-def build_answer_binding(log_path: Path, explicit=None) -> dict:
+def build_answer_binding(log_path: Path, explicit=None, prior=None) -> dict:
     """R50에서 대조할 답변 경로·원본 바이트 SHA256·기록 시각을 반환한다.
 
     경로 선택 또는 읽기에 실패하면 해시는 None으로 남기고 사유를 기록한다.
     본문 확정 후 --seal-answer로 다시 실행하면 현재 본문의 해시를 기록할 수 있다."""
-    path, why = resolve_answer_path(log_path, explicit)
+    path, why = resolve_answer_path(log_path, explicit, prior)
     block = {"answer_ref": path.name if path else None,
              "answer_sha256": None,
              "answer_hash_normalization": ANSWER_HASH_NORMALIZATION,
@@ -302,8 +315,7 @@ def build_answer_binding(log_path: Path, explicit=None) -> dict:
     return block
 
 
-def build_provenance(chunk_files: list, answer_binding: dict | None = None,
-                     prior: dict | None = None, probes: list | None = None) -> dict:
+def build_provenance(chunk_files: list, prior: dict | None = None, probes: list | None = None) -> dict:
     prov = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "generated_by": f"board_write_retrieval_log.py {__version__}",
@@ -318,13 +330,11 @@ def build_provenance(chunk_files: list, answer_binding: dict | None = None,
         "ruleset_fingerprint": _ruleset_fingerprint(),
         "git": _git_state(),
     }
-    if answer_binding:
-        prov.update(answer_binding)
-    # 재생성 레코드는 산출물의 기존 이력이므로 새 provenance에도 보존한다.
-    # 리더는 이 레코드의 재생성 후 해시와 현재 답변 해시를 대조한다.
-    for k in _regen_record_keys():
-        if isinstance(prior, dict) and prior.get(k):
-            prov[k] = prior[k]
+    # 조회 기록을 갱신해도 R50 대조 기준과 재생성 이력은 그대로 둔다.
+    if isinstance(prior, dict):
+        for key in (*ANSWER_BINDING_KEYS, *_regen_record_keys()):
+            if key in prior:
+                prov[key] = prior[key]
     return prov
 
 
@@ -585,22 +595,39 @@ def _sidecar_text(sidecar: list) -> str:
 def _load_existing(log_path: Path) -> dict:
     if not log_path.exists():
         return {}
-    existing = json.loads(log_path.read_text(encoding="utf-8"))
+    existing = _strict_receipt_json(log_path.read_bytes())
     if not isinstance(existing, dict):
         raise SystemExit(f"{log_path}: retrieval_log must be a JSON object")
     return existing
 
 
+def _probe_names(log: dict) -> set:
+    return {row["name"] for key in ("probes", "discovery_probes")
+            if isinstance(log.get(key), list) for row in log[key]
+            if isinstance(row, dict) and _nonblank(row.get("name"))}
+
+
 def refuse_unrecorded_rebind(existing: dict, new_hash) -> None:
     """기존 답변 해시 변경에 대응하는 재생성 기록이 있는지 확인한다.
 
-    기존 해시나 새 해시가 없거나 두 해시가 같으면 반환한다. 해시가 다르면 리더가
-    수집한 재생성 후 해시 집합에 새 해시가 있어야 한다. 리더를 읽을 수 없거나
-    대응하는 해시가 없으면 SystemExit로 기록을 중단한다."""
+    현재 답변에 해당하는 최신 재생성 기록의 probe 이름을 최종 조회 기록과 대조한다.
+    기존 봉인과 해시가 다르면 감사 리더도 재생성 후 해시를 확인해야 한다."""
     prov = existing.get("provenance") if isinstance(existing, dict) else None
     prov = prov if isinstance(prov, dict) else {}
     prior = prov.get("answer_sha256")
-    if not (isinstance(prior, str) and prior.strip()) or not new_hash:
+    if not new_hash:
+        return
+    # probe 목록이 없는 구형 로그는 종전처럼 리더의 해시 판정을 따른다.
+    if "probes" in existing or "discovery_probes" in existing:
+        events = existing.get("regenerations", [])
+        for event in reversed(events if isinstance(events, list) else [events]):
+            if (isinstance(event, dict) and "reprobed" in event
+                    and str(event.get("answer_sha256_after")).lower() == new_hash.lower()):
+                names = event["reprobed"]
+                if not _names(names) or not set(names) <= _probe_names(existing):
+                    raise SystemExit("현재 답변의 재생성 기록에 있는 probe를 조회 기록에서 확인하세요")
+                break
+    if not (isinstance(prior, str) and prior.strip()):
         return
     prior = prior.strip().lower()
     if prior == new_hash.lower():
@@ -627,13 +654,14 @@ def seal_answer(log_path: Path, explicit, dry_run: bool, workflow_dirs=()) -> in
     existing = _load_existing(log_path)
     if not existing:
         raise SystemExit(f"{log_path}: --seal-answer 는 기존 원장에만 쓴다")
-    binding = build_answer_binding(log_path, explicit)
+    prior = existing.get("provenance")
+    binding = build_answer_binding(log_path, explicit, prior)
     if not binding["answer_sha256"]:
         raise SystemExit(f"답변 본문의 경로·해시를 확인하지 못함: {binding['answer_binding_note']}")
     if workflow_dirs or "evidence_workflows" in existing:
         sys.path.insert(0, str(PROJECT_ROOT / "scripts/common"))
         from common.evidence_workflow import verified_binding, verify_registered
-        artifact, _ = resolve_answer_path(log_path, explicit)
+        artifact, _ = resolve_answer_path(log_path, explicit, prior)
         registered = list(existing.get("evidence_workflows", []))
         verify_registered(registered, artifact, root=PROJECT_ROOT)
         for directory in workflow_dirs:
@@ -642,7 +670,7 @@ def seal_answer(log_path: Path, explicit, dry_run: bool, workflow_dirs=()) -> in
                 registered.append(entry)
         existing["evidence_workflows"] = registered
     refuse_unrecorded_rebind(existing, binding["answer_sha256"])
-    prov = dict(existing.get("provenance") or {}) if isinstance(existing.get("provenance"), dict) else {}
+    prov = dict(prior) if isinstance(prior, dict) else {}
     prior_hash = prov.get("answer_sha256")
     prov.update(binding)
     existing["provenance"] = prov
@@ -676,6 +704,147 @@ def _strict_receipt_json(raw: bytes):
         return number
     return json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
                       parse_constant=invalid, parse_float=finite)
+
+
+_AUDIT_INPUTS = {
+    "toc_sweep": "규격별 spec, sections_enumerated, candidates_read 레코드",
+    "hit_dispositions": "hit별 chunkId, reason, read_chars 레코드 (하위 순위는 사유만 가능)",
+    "corpus_membership_receipts": "corpus_membership.py --out의 조회 기록",
+    "regenerations": "reason, reprobed(기록된 probe 이름 목록), answer_sha256_after 이력 추가",
+}
+
+
+def _nonblank(value) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _names(value) -> bool:
+    return isinstance(value, list) and bool(value) and all(map(_nonblank, value))
+
+
+def _records(value, fields: set) -> list:
+    rows = value if isinstance(value, list) else [value]
+    if not rows or not all(isinstance(row, dict) and row for row in rows):
+        raise ValueError("비어 있지 않은 JSON 레코드 또는 레코드 목록이 필요합니다")
+    # 감사 리더는 중첩 객체도 순회한다. 각 입력에 다른 규칙의 근거가 섞이지 않게 한다.
+    for row in rows:
+        extra = row.keys() - fields
+        if extra:
+            raise ValueError(f"지원하지 않는 필드: {sorted(extra)}")
+    return rows
+
+
+def _check_toc_sweep(value) -> None:
+    spec_pattern = _reader_regex("_TOC_SPEC_RE", r"\d{2}\.\d{3}(?:-\d{1,2})?")
+    for row in _records(value, {"spec", "sections_enumerated", "candidates_read"}):
+        sections = row.get("sections_enumerated")
+        if (not _nonblank(row.get("spec")) or not spec_pattern.fullmatch(row["spec"])
+                or not ((type(sections) is int and sections > 0) or _names(sections))
+                or not _names(row.get("candidates_read"))):
+            raise ValueError("spec, sections_enumerated(양의 정수 또는 절 목록), candidates_read(읽은 절 목록)가 필요합니다")
+
+
+def _check_dispositions(value) -> None:
+    # Rule 33은 레코드·{note, records}·ID별 매핑을 읽는다. 하위 순위의 사유만
+    # 기재한 기록에는 열람량을 만들어 넣지 않는다. 순위별 충족 여부는 감사에서 본다.
+    if isinstance(value, dict) and "records" in value:
+        if (not isinstance(value["records"], list) or set(value) - {"note", "records"}
+                or not isinstance(value.get("note", ""), str)):
+            raise ValueError("처분 묶음에는 records 목록과 선택 사항인 note를 사용하세요")
+        value = value["records"]
+    id_fields = {"chunkId", "chunk_id", "docId", "chunkIds"}
+    if isinstance(value, dict) and not (id_fields | {"reason", "read_chars", "note"}) & value.keys():
+        rows = []
+        for cid, details in value.items():
+            row = details if isinstance(details, dict) else {"reason": details}
+            if id_fields & row.keys():
+                raise ValueError("ID별 처분 매핑에서는 ID를 키에만 지정하세요")
+            rows.append({"chunkId": cid, **row})
+        value = rows
+    for row in _records(value, id_fields | {"reason", "read_chars"}):
+        cid = row.get("chunkId") or row.get("chunk_id") or row.get("docId")
+        if (len(id_fields & row.keys()) != 1 or not (_nonblank(cid) or _names(row.get("chunkIds")))
+                or not _nonblank(row.get("reason"))):
+            raise ValueError("chunkId와 처분 사유 reason이 필요합니다")
+        if "read_chars" in row and (type(row["read_chars"]) is not int or row["read_chars"] < 0):
+            raise ValueError("read_chars는 0 이상의 정수여야 합니다")
+
+
+def _membership_receipts(value) -> dict:
+    # _membership_verdicts는 객체 아래의 목록을 읽는다. 원본 도구의 조회 범위도 보존한다.
+    receipt = {"results": value} if isinstance(value, list) else value
+    if (not isinstance(receipt, dict) or not isinstance(receipt.get("results"), list)
+            or set(receipt) - {"tool", "collections", "results"}
+            or receipt.get("tool", "corpus_membership.py") != "corpus_membership.py"):
+        raise ValueError("corpus_membership.py의 results 목록이 필요합니다")
+    collections = receipt.get("collections")
+    if "collections" in receipt and not (collections == [] or _names(collections)):
+        raise ValueError("collections는 컬렉션 이름 목록이어야 합니다")
+    fields = {"spec", "verdict", "collections_searched", "method", "qdrant_hits", "disk_dirs"}
+    for row in _records(receipt["results"], fields):
+        if (not _nonblank(row.get("spec")) or row.get("verdict") not in ("IN", "OUT")
+                or not isinstance(row.get("method", ""), str)):
+            raise ValueError("각 결과에 spec과 verdict(IN 또는 OUT)가 필요합니다")
+        if "collections_searched" in row:
+            count = row["collections_searched"]
+            if type(count) is not int or count < 0 or (collections is not None and count != len(collections)):
+                raise ValueError("collections_searched와 조회 범위를 확인하세요")
+        if "qdrant_hits" in row or "disk_dirs" in row:
+            hits, dirs = row.get("qdrant_hits"), row.get("disk_dirs")
+            if (not isinstance(hits, list) or not (dirs == [] or _names(dirs))
+                    or bool(hits or dirs) != (row["verdict"] == "IN")):
+                raise ValueError("qdrant_hits·disk_dirs와 verdict가 일치해야 합니다")
+            if hits:
+                for hit in _records(hits, {"collection", "field", "sample_chunkId"}):
+                    if (not _nonblank(hit.get("collection")) or not _nonblank(hit.get("field"))
+                            or isinstance(hit.get("sample_chunkId"), (dict, list))):
+                        raise ValueError("corpus_membership.py의 qdrant_hits 형식을 확인하세요")
+    return receipt
+
+
+def _append_regenerations(value, log: dict, actual_hash: str | None) -> list:
+    """신규 레코드의 해시와 재실행한 probe 이름을 대조하고 과거 이력을 보존한다."""
+    if not actual_hash:
+        raise ValueError("재생성한 답변 원본을 확인하세요 (--answer)")
+    recorded = _probe_names(log)
+    prior = log.get("regenerations", [])
+    if not isinstance(prior, (dict, list)):
+        raise ValueError("기존 regenerations 이력의 형식을 확인하세요")
+    history = list(prior) if isinstance(prior, list) else [prior]
+    for row in _records(value, {"reason", "reprobed", "answer_sha256_after"}):
+        digest = row.get("answer_sha256_after")
+        if (not _nonblank(row.get("reason")) or not _names(row.get("reprobed"))
+                or not set(row["reprobed"]) <= recorded):
+            raise ValueError("reason과 조회 기록에 있는 probe 이름 목록 reprobed가 필요합니다")
+        if not isinstance(digest, str) or digest.lower() != actual_hash:
+            raise ValueError("answer_sha256_after에 현재 답변 원본 바이트의 SHA256만 지정하세요")
+        if row not in history:
+            history.append(row)
+    return history
+
+
+def _audit_updates(paths: dict, log: dict, log_path: Path, actual_hash: str | None) -> dict:
+    """지정한 네 가지 입력만 갱신한다. 전체 검증 후 호출자가 한 번에 게시한다."""
+    updates = {}
+    for key, path in paths.items():
+        try:
+            if log_path.exists() and path.samefile(log_path):
+                raise ValueError("로그 파일은 감사 입력과 분리하세요")
+            value = _strict_receipt_json(path.read_bytes())
+            if isinstance(value, dict) and set(value) == {key}:
+                value = value[key]
+            if key == "toc_sweep":
+                _check_toc_sweep(value)
+            elif key == "hit_dispositions":
+                _check_dispositions(value)
+            elif key == "corpus_membership_receipts":
+                value = _membership_receipts(value)
+            elif key == "regenerations":
+                value = _append_regenerations(value, log, actual_hash)
+            updates[key] = value
+        except (OSError, ValueError, RecursionError) as exc:
+            raise ValueError(f"--{key.replace('_', '-')} {path}: {exc}") from exc
+    return updates
 
 
 def _receipt_pointer(document, pointer: str):
@@ -789,20 +958,23 @@ def main() -> int:
     ap.add_argument("--log", required=True, help="갱신·생성할 retrieval_log.json")
     ap.add_argument("--case", default=None, help="새 로그 생성 시 기록할 케이스 식별자")
     ap.add_argument("--answer", default=None,
-                    help="경로·해시를 기록할 답변 파일 (미지정 시 로그와 같은 디렉토리에서 찾음)")
+                    help="대조할 답변 파일 (생략 시 로그 옆에서 찾음, 봉인은 --seal-answer 전용)")
     ap.add_argument("--probes", default=None,
                     help="probe spec (검색 파라미터 출처). board_semantic_probe.py 입력과 같은 파일")
     ap.add_argument("--probe-results", default=None,
                     help="board_semantic_probe.py 산출물 (hit 레코드)")
     ap.add_argument("--web-receipts", default=None,
                     help="외부 규범 문서 조회 기록 JSON (리스트 또는 web_verification/receipts 키)")
+    for key, description in _AUDIT_INPUTS.items():
+        ap.add_argument("--" + key.replace("_", "-"), type=Path, metavar="JSON", help=description,
+                        action="append", default=[])
     ap.add_argument("--seal-answer", action="store_true",
                     help="본문 확정 후 기존 로그의 provenance.answer_* 경로·해시·시각을 갱신")
     ap.add_argument("--evidence-workflow", action="append", default=[], type=Path,
                     help="현재 답변 파일과 근거 연결을 검증할 운영 workflow 실행 폴더 (반복 가능)")
     ap.add_argument("--regenerate", action="store_true",
                     help="본문 미보존(legacy) 로그를 덮어쓸 때 필수 — 기존 board 산출물 보호")
-    ap.add_argument("--dry-run", action="store_true", help="파일을 쓰지 않고 계수만 출력")
+    ap.add_argument("--dry-run", action="store_true", help="파일을 쓰지 않고 검증한 변경 계획 출력")
     ap.add_argument("--reference-receipt", nargs=3, action="append", default=[],
                     metavar=("TARGET_POINTER", "SOURCE_FILE", "SOURCE_POINTER"),
                     help="기존 실행 기록과 동일한 과거 JSON을 상대경로·해시 참조로 기록")
@@ -811,53 +983,95 @@ def main() -> int:
         ap.error("--evidence-workflow requires --seal-answer")
 
     log_path = Path(args.log)
+    paths = {}
+    for key in _AUDIT_INPUTS:
+        files = getattr(args, key)
+        if len(files) > 1:
+            ap.error(f"--{key.replace('_', '-')}에 전체 기록을 담은 파일 하나를 지정하세요")
+        if files:
+            paths[key] = files[0]
+    chunk_options = any((args.case, args.probes, args.probe_results, args.web_receipts, args.regenerate))
     if args.reference_receipt:
-        if any((args.seal_answer, args.chunks, args.case, args.answer, args.probes,
-                args.probe_results, args.web_receipts, args.regenerate)):
+        if any((args.seal_answer, args.chunks, args.answer, chunk_options, paths)):
             ap.error("--reference-receipt is a separate existing-log storage operation")
         try:
             return reference_receipts(log_path, args.reference_receipt, args.dry_run)
         except (OSError, ValueError, KeyError, IndexError, TypeError, RecursionError) as exc:
             ap.error(str(exc))
     if args.seal_answer:
+        if args.chunks or chunk_options or paths:
+            ap.error("근거와 재생성 이력을 먼저 기록한 뒤 --seal-answer를 따로 실행하세요")
         return seal_answer(log_path, args.answer, args.dry_run, args.evidence_workflow)
-    if not args.chunks:
-        ap.error("--chunks는 필수입니다 (답변 경로·해시만 갱신하려면 --seal-answer 사용)")
+    if not args.chunks and (chunk_options or not paths):
+        ap.error("--chunks 또는 기존 로그에 기록할 감사 입력을 지정하세요")
 
-    # 스키마 번호와 sidecar 접미사는 현재 리더의 선언에서 읽는다.
-    schema, suffix = _reader_contract()
     existing = _load_existing(log_path)
-    if existing:
-        legacy = int(existing.get("schema_version") or 0) < schema
-        if legacy and existing.get("full_chunk_reads") is not None and not args.regenerate:
-            raise SystemExit(
-                f"{log_path} is an existing body-less log. Rewriting it would replace a "
-                f"delivered artifact's provenance with a fresh one; pass --regenerate only "
-                f"if that is what you mean.")
-
-    sidecar_path = log_path.with_name(log_path.stem + suffix)
-    best = load_chunks(args.chunks)
-    records, sidecar, stats, note = build_blocks(best, sidecar_path.name)
-
+    if not args.chunks and not existing:
+        ap.error("새 로그에는 --chunks가 필요합니다")
     probe_rows, unmatched = [], []
     if args.probe_results:
         specs = load_json_list(args.probes, ("probes", "queries")) if args.probes else []
         probe_rows, unmatched = build_probe_records(
             load_json_list(args.probe_results, ("probes", "results")), specs)
 
+    prior = existing.get("provenance") or {}
+    if not isinstance(prior, dict):
+        ap.error("provenance는 JSON 객체여야 합니다")
+    check_hash = bool(prior.get("answer_sha256") or args.regenerations
+                      or (probe_rows and existing.get("regenerations")))
+    answer_path = None
+    if args.web_receipts or check_hash:
+        answer_path, _ = resolve_answer_path(log_path, args.answer, prior)
     receipts, web_warn, coverage = [], [], None
     if args.web_receipts:
         receipts = [normalize_web_receipt(r)
                     for r in load_json_list(args.web_receipts, ("web_verification", "receipts"))
                     if isinstance(r, dict)]
         web_warn = web_receipt_warnings(receipts)
-        answer_path, _ = resolve_answer_path(log_path, args.answer)
         if answer_path is not None:
             coverage = web_disclosure_coverage(
                 answer_path.read_text(encoding="utf-8", errors="replace"), receipts)
 
-    binding = build_answer_binding(log_path, args.answer)
-    refuse_unrecorded_rebind(existing, binding["answer_sha256"])
+    # 초안만 있는 새 로그는 본문 해시를 계산하지 않는다. 이미 봉인한 답변과 재생성
+    # 이력의 대조는 읽기 전용이며, 새 봉인과 시각은 --seal-answer에서만 생성한다.
+    actual_hash = _sha256_file(answer_path) if answer_path is not None and check_hash else None
+    out = dict(existing)
+    # 이번 실행에서 생성한 probe를 먼저 반영해 재생성 이력의 이름과 대조한다.
+    for key, rows in (("probes", probe_rows), ("web_verification", receipts)):
+        if not rows:
+            continue
+        prev = out.get(key)
+        if isinstance(prev, list) and prev and len(prev) != len(rows):
+            print(f"경고: `{key}` 를 {len(prev)}건 -> {len(rows)}건으로 교체한다.", file=sys.stderr)
+        out[key] = rows
+    try:
+        updates = _audit_updates(paths, out, log_path, actual_hash)
+    except ValueError as exc:
+        ap.error(str(exc))
+    out.update(updates)
+    refuse_unrecorded_rebind(out, actual_hash)
+    seal_notice = ("이전 답변의 봉인을 보존했습니다. 갱신한 근거로 감사와 독립 검토를 거쳐 "
+                   "--seal-answer로 다시 봉인하세요." if prior.get("answer_sha256") else
+                   "답변 확정 후 --seal-answer로 답변 경로·해시를 기록하세요.")
+    if not args.chunks:
+        if args.dry_run:
+            print(json.dumps({"log": str(log_path), "audit_inputs": list(updates)}, ensure_ascii=False))
+        else:
+            write_json_atomic(log_path, out)
+            print(f"updated {', '.join(updates)} -> {log_path.name}", file=sys.stderr)
+            print(seal_notice, file=sys.stderr)
+        return 0
+
+    schema, suffix = _reader_contract()
+    legacy = int(existing.get("schema_version") or 0) < schema
+    if legacy and existing.get("full_chunk_reads") is not None and not args.regenerate:
+        raise SystemExit(
+            f"{log_path} is an existing body-less log. Rewriting it would replace a "
+            f"delivered artifact's provenance with a fresh one; pass --regenerate only "
+            f"if that is what you mean.")
+    sidecar_path = log_path.with_name(log_path.stem + suffix)
+    best = load_chunks(args.chunks)
+    records, sidecar, stats, note = build_blocks(best, sidecar_path.name)
 
     sidecar_payload = _sidecar_text(sidecar)
     digest = hashlib.sha256(sidecar_payload.encode("utf-8")).hexdigest()
@@ -869,9 +1083,10 @@ def main() -> int:
         print(json.dumps({"log": str(log_path), "sidecar": str(sidecar_path), **stats,
                           "schema_version": schema,
                           "n_probes": len(probe_rows), "n_web_receipts": len(receipts),
-                          "answer_ref": binding["answer_ref"],
-                          "answer_sha256": binding["answer_sha256"],
-                          "answer_binding_note": binding["answer_binding_note"],
+                          "audit_inputs": list(updates),
+                          "answer_ref": prior.get("answer_ref"),
+                          "answer_sha256": prior.get("answer_sha256"),
+                          "answer_binding_note": prior.get("answer_binding_note"),
                           "web_warnings": web_warn,
                           "web_disclosures_unreceipted": coverage[2] if coverage else None},
                          ensure_ascii=False, indent=2))
@@ -879,7 +1094,6 @@ def main() -> int:
 
     # 본문 세대별 파일을 준비한 뒤 원장만 교체한다. 후단 실패가 이전 원장의
     # sidecar를 덮어쓰면 이전 bodies_sha256과 맞지 않으므로 기존 파일은 보존한다.
-    out = dict(existing)
     if args.case and not out.get("case"):
         out["case"] = args.case
     out["schema_version"] = schema
@@ -896,16 +1110,7 @@ def main() -> int:
                 "n_missing": stats["n_missing"],
                 "records": records})
     out["full_chunk_reads"] = fcr
-    # 이번 실행이 생성하지 않은 probe·웹 조회 블록은 기존 값을 보존한다.
-    # 부분 실행에서도 앞서 수집한 조회 기록을 유지한다.
-    for key, rows in (("probes", probe_rows), ("web_verification", receipts)):
-        if not rows:
-            continue
-        prev = out.get(key)
-        if isinstance(prev, list) and prev and len(prev) != len(rows):
-            print(f"경고: `{key}` 를 {len(prev)}건 -> {len(rows)}건으로 교체한다.", file=sys.stderr)
-        out[key] = rows
-    out["provenance"] = build_provenance(args.chunks, binding, existing.get("provenance"), out.get("probes"))
+    out["provenance"] = build_provenance(args.chunks, prior=prior, probes=out.get("probes"))
     # 전체 JSON 직렬화도 본문 파일을 쓰기 전에 끝낸다.
     log_payload = json.dumps(out, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     if log_path.is_symlink() or sidecar_path.is_symlink():
@@ -940,9 +1145,7 @@ def main() -> int:
         print(f"경고: probe spec 에서 못 찾은 probe {len(unmatched)}건 "
               f"({', '.join(str(n) for n in unmatched[:4])}) — 검색 파라미터는 드라이버 기본값 기준",
               file=sys.stderr)
-    if not binding["answer_sha256"]:
-        print(f"경고: 답변 경로·해시 미기록 — {binding['answer_binding_note']}. 본문 확정 후 "
-              f"--seal-answer로 답변 경로·해시를 기록하세요.", file=sys.stderr)
+    print(seal_notice, file=sys.stderr)
 
     print(f"wrote {stats['n_records']} record(s), {stats['n_bodies']} body/bodies "
           f"({stats['n_missing']} missing), {len(probe_rows)} probe(s), "

@@ -44,6 +44,13 @@ class SystemPythonBridgeTests(unittest.TestCase):
              patch.object(stage_check, "module_index", return_value={}):
             return stage_check.third_party_imports(path)
 
+    def test_isolated_ubuntu_installs_the_doctor_bridge_packages(self):
+        dockerfile = Path(__file__).resolve().parent / "isolation/ubuntu2204.Dockerfile.txt"
+        packages = dockerfile.read_text().split("apt-get install", 1)[1].split("&&", 1)[0].split()
+        for bridge in release.SYSTEM_PYTHON_BRIDGES.values():
+            for package in bridge["os_packages"]:
+                self.assertIn(package, packages)
+
     def test_exact_native_imports_record_an_os_contract_instead_of_pip(self):
         diagnostics, dependencies = self.diagnose(self.native)
         self.assertEqual(diagnostics, [])

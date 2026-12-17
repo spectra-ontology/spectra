@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 # common.py 사용
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from common import HEADERS, WG_LIST_NAMES, log_path, parse_archive_code, positive_int, source_path
+from common import source_headers, WG_LIST_NAMES, log_path, parse_archive_code, positive_int, source_path
 
 _PROJECT = next(p for p in Path(__file__).resolve().parents
                 if (p / "scripts/common/common/email_message_index.py").is_file())
@@ -49,6 +49,7 @@ def fetch_with_rate_limit(url, max_retries=3):
     상한이 없으면 429 가 계속될 때 재귀 한도까지 대기가 쌓인다.
     """
     global _last_request_time
+    headers = source_headers()
     for attempt in range(max_retries):
         with _rate_lock:
             elapsed = time.time() - _last_request_time
@@ -57,7 +58,7 @@ def fetch_with_rate_limit(url, max_retries=3):
             _last_request_time = time.time()
 
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=30)
+            resp = requests.get(url, headers=headers, timeout=30)
             resp.raise_for_status()
             return resp.text
         except requests.HTTPError as e:

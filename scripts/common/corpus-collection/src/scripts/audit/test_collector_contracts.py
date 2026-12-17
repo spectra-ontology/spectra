@@ -9,15 +9,11 @@ import io
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
-
-import requests
-from bs4 import BeautifulSoup
 
 BASE = Path(__file__).parent.parent
 
@@ -35,7 +31,7 @@ class CollectorContractTests(unittest.TestCase):
         project = next(p for p in BASE.parents
                        if (p / 'scripts/common/common/email_message_index.py').is_file())
         common = SimpleNamespace(
-            HEADERS={}, WG_LIST_NAMES={'RAN1': '3GPP_TSG_RAN_WG1'},
+            source_headers=dict, WG_LIST_NAMES={'RAN1': '3GPP_TSG_RAN_WG1'},
             data_raw_path=Mock(), log_path=Mock(), source_path=Mock(),
             parse_archive_code=Mock(), positive_int=Mock(), load_archive_records=Mock(),
             archive_code_year_month=Mock(), write_atomic=Mock())
@@ -92,6 +88,7 @@ class CollectorContractTests(unittest.TestCase):
             backups = list((root / 'logs/cron/runs').glob('*/portal_ran_before.json'))
             self.assertEqual([p.read_bytes() for p in backups], [before])
 
+    @patch.dict(os.environ, SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
     def test_slashless_directory_is_traversed_and_failed_listing_raises(self):
         path = BASE/'meetings/ran_common.py'
         spec = importlib.util.spec_from_file_location('fixture_ran_common', path)
@@ -104,9 +101,10 @@ class CollectorContractTests(unittest.TestCase):
             rows = module.collect_files_recursively('https://www.3gpp.org/ftp/example/', name)
             self.assertEqual(rows[0]['filename'], 'document.zip')
             self.assertEqual(Path(rows[0]['dir']).name, 'History')
-        with patch.object(module.requests, 'get', return_value=SimpleNamespace(status_code=403)):
+        with patch.object(module.requests, 'get', return_value=SimpleNamespace(status_code=403)) as get:
             with self.assertRaisesRegex(RuntimeError, 'HTTP 403'):
                 module.fetch_directory_listing('https://www.3gpp.org/ftp/example/')
+            self.assertEqual(get.call_args.kwargs['headers'], {'User-Agent': 'SPECTRA/1.0 (approved)'})
 
     def test_missing_meeting_analysis_rejects_partial_input_and_checks_stored_bytes(self):
         import zipfile
@@ -154,26 +152,26 @@ class CollectorContractTests(unittest.TestCase):
                     self.assertEqual(analyze(), 0)
                 self.assertEqual(output.read_bytes(), b'')
 
+    @patch.dict(os.environ, SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
     def test_etsi_scope_includes_early_and_split_archives_and_rejects_empty_page(self):
-        path = BASE/'emails/verify_emails_etsi.py'
         helper_spec = importlib.util.spec_from_file_location('fixture_email_common', BASE/'emails/common.py')
         helper = importlib.util.module_from_spec(helper_spec)
         helper_spec.loader.exec_module(helper)
-        tree = ast.parse(path.read_text())
-        env = dict(re=re, requests=requests, BeautifulSoup=BeautifulSoup,
-                   archive_code_year_month=helper.archive_code_year_month,
-                   WG_LIST_NAMES={'RAN1':'RAN1'}, BASE_URL='https://example.invalid', HEADERS={})
-        assignments = [n for n in tree.body if isinstance(n,ast.Assign) and
-                       any(isinstance(t,ast.Name) and t.id in {'NR_CUTOFF_YEAR','NR_CUTOFF_MONTH'} for t in n.targets)]
-        exec(compile(ast.Module(body=assignments,type_ignores=[]),str(path),'exec'),env)
-        functions(path, {'is_nr_archive','fetch_etsi_archives'}, env)
-        self.assertTrue(env['is_nr_archive']('1603A_2'))
-        self.assertFalse(env['is_nr_archive']('1602A'))
+        with patch.dict('sys.modules', {'common': helper}):
+            spec = importlib.util.spec_from_file_location('fixture_verifier', BASE/'emails/verify_emails_etsi.py')
+            verifier = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(verifier)
+        self.assertTrue(verifier.is_nr_archive('1603A_2'))
+        self.assertFalse(verifier.is_nr_archive('1602A'))
         session = Mock()
-        session.get.return_value = SimpleNamespace(status_code=200,text='<html>login page</html>')
-        codes, status, note, url = env['fetch_etsi_archives']('RAN1',session)
+        session.get.return_value = SimpleNamespace(status_code=200, text='<html>login page</html>')
+        codes, status, note, url = verifier.fetch_etsi_archives('RAN1', session)
         self.assertIsNone(codes)
-        self.assertEqual(note,'no_archives_found')
+        self.assertEqual(note, 'no_archives_found')
+        headers = session.get.call_args.kwargs['headers']
+        self.assertEqual(headers['User-Agent'], 'SPECTRA/1.0 (approved)')
+        self.assertIn('text/html', headers['Accept'])
+        self.assertEqual(headers['Accept-Language'], 'en-US,en;q=0.9')
 
     def _retry_module(self):
         path = BASE / 'extract/retry_failed.py'
@@ -527,7 +525,7 @@ class CollectorContractTests(unittest.TestCase):
             path.write_bytes(content.encode() if isinstance(content, str) else content)
 
         common = SimpleNamespace(
-            WG_LIST_NAMES={'RAN1': 'RAN1'}, HEADERS={},
+            WG_LIST_NAMES={'RAN1': 'RAN1'}, source_headers=dict,
             data_raw_path=lambda kind, wg: root / 'raw' / wg,
             log_path=lambda kind, wg: root / 'logs' / wg,
             write_atomic=write_atomic,
@@ -738,7 +736,7 @@ class CollectorContractTests(unittest.TestCase):
                 write.assert_not_called()
                 self.assertEqual(self._snapshot(root), before)
 
-    def test_thread_build_preserves_normal_order_and_valid_filtered_empty_result(self):
+    def test_thread_build_preserves_normal_order_and_rejects_empty_selection(self):
         for filtered in (False, True):
             with self.subTest(filtered=filtered), tempfile.TemporaryDirectory() as name:
                 root = Path(name)
@@ -759,23 +757,25 @@ class CollectorContractTests(unittest.TestCase):
                     raw = root / 'raw/RAN1/messages'
                     raw.mkdir(parents=True)
                     (raw / 'other.json').write_text(json.dumps({'msg_id': 'different'}))
+                    before = self._snapshot(root)
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(module.build_threads_for_wg('RAN1'), 1)
+                    self.assertEqual(self._snapshot(root), before)
+                    continue
                 before = self._snapshot(messages)
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(module.build_threads_for_wg('RAN1'), 0)
                 self.assertEqual(self._snapshot(messages), before)
                 output = list((root / 'processed/RAN1/threads').glob('*.json'))
                 stats = json.loads((root / 'logs/RAN1/08_build_threads.json').read_text())
-                self.assertEqual(stats['total_messages'], 0 if filtered else 3)
-                if filtered:
-                    self.assertEqual(output, [])
-                else:
-                    self.assertEqual(len(output), 1)
-                    thread = json.loads(output[0].read_text())
-                    self.assertEqual([row['msg_id'] for row in thread['messages']],
-                                     ['early', 'late', 'undated'])
-                    self.assertEqual([row['body_original'] for row in thread['messages']],
-                                     ['earlier', 'later', 'undated original'])
-                    self.assertEqual(stats['parse_date_failed'], 1)
+                self.assertEqual(stats['total_messages'], 3)
+                self.assertEqual(len(output), 1)
+                thread = json.loads(output[0].read_text())
+                self.assertEqual([row['msg_id'] for row in thread['messages']],
+                                 ['early', 'late', 'undated'])
+                self.assertEqual([row['body_original'] for row in thread['messages']],
+                                 ['earlier', 'later', 'undated original'])
+                self.assertEqual(stats['parse_date_failed'], 1)
 
     def test_thread_build_cli_keeps_failure_when_later_wg_succeeds(self):
         import sys
@@ -797,7 +797,7 @@ class CollectorContractTests(unittest.TestCase):
 
     def _detail_crawler(self, root):
         common = SimpleNamespace(
-            WG_LIST_NAMES={'RAN1': 'RAN1', 'RAN2': 'RAN2'}, HEADERS={},
+            WG_LIST_NAMES={'RAN1': 'RAN1', 'RAN2': 'RAN2'}, source_headers=dict,
             BASE_URL='https://example.invalid',
             data_raw_path=lambda kind, wg: root / 'raw' / wg,
             log_path=lambda kind, wg: root / 'logs' / wg,

@@ -13,19 +13,20 @@ import argparse, re, ssl, sys, urllib.request, time, json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from collect_release_finals import SPEC_NUMBER_PATTERN, is_release_filename, release_finals, write_atomic
+from collect_release_finals import (SPEC_NUMBER_PATTERN, is_release_filename, release_finals,
+                                    source_headers, write_atomic)
 
 WORKSPACE = Path(__file__).resolve().parents[3]
 SPECS_ROOT = WORKSPACE / "data" / "data_raw" / "specs"
-UA = {"User-Agent": "Mozilla/5.0"}
 CTX = ssl.create_default_context()
 
 
 def fetch(url, retries=3):
+    headers = source_headers()
     last = None
     for a in range(retries):
         try:
-            return urllib.request.urlopen(urllib.request.Request(url, headers=UA), context=CTX, timeout=60).read()
+            return urllib.request.urlopen(urllib.request.Request(url, headers=headers), context=CTX, timeout=60).read()
         except Exception as e:
             last = e
             time.sleep(1.5 * (a + 1))

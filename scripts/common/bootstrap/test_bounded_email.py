@@ -15,7 +15,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -202,14 +202,17 @@ class BoundedEmailTests(unittest.TestCase):
         self.assertEqual(fetch.call_count, 1)
         self.assertEqual(email.all_files(self.root, email.paths(self.root, self.scope, 'RAN1')['source']), [])
 
+    @patch.dict('os.environ', SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
     def test_transfer_reads_are_capped_and_redirects_are_rejected(self):
         url = 'https://list.etsi.org/scripts/wa.exe?A3=ind2601A&L=3GPP_TSG_RAN_WG1'
         response = SimpleNamespace(status_code=200, url=url, headers={}, encoding='utf-8',
                                    iter_content=lambda **kw: iter([b'ab', b'cd']))
-        crawler = SimpleNamespace(_acquire_token=lambda: None, HEADERS={},
-                                  requests=SimpleNamespace(get=lambda *a, **kw: nullcontext(response)))
+        get = Mock(side_effect=lambda *a, **kw: nullcontext(response))
+        crawler = SimpleNamespace(_acquire_token=lambda: None, requests=SimpleNamespace(get=get))
         with self.assertRaises(email.Refused):
             email.fetch_response(crawler, url, 3)
+        self.assertEqual(get.call_args.kwargs['headers'], {'User-Agent': 'SPECTRA/1.0 (approved)'})
+        self.assertFalse(get.call_args.kwargs['allow_redirects'])
         response.headers = {'Content-Length': '100'}
         with self.assertRaises(email.Refused):
             email.fetch_response(crawler, url, 20)

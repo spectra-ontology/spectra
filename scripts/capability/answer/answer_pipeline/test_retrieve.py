@@ -8,15 +8,15 @@ LLM 호출: 0건 (Qdrant + filesystem만).
 배경: Phase α 진단에서 `expand_query_with_synonyms` 함수가 정의만 있고
 callee 0건 (dead code)이었음. 이런 "기능 분류 ↔ 실제 작동" gap을 통합 테스트로 감시.
 
-사전·파일 선언 검증과 Qdrant 통합 검증을 함께 실행한다. Qdrant 미가용 시 일부
-통합 검증은 SKIP하며, ASN.1 dispatch 검증은 선언된 partition 목록으로 계속한다.
-catalog enum 검증은 반환 키를 확인하며, 실제 hit 수나 semantic search 품질을 보장하지 않는다.
+기본 명령은 RAN1~5의 실제 사전과 기능 카탈로그, Qdrant를 대조한다.
+--portable과 unittest discover는 배포한 규격 선언과 임시 입력을 사용한다.
+실제 조회 결과와 의미 검색 품질은 이 범위에서 측정하지 않는다.
 
 실행:
+  python3 scripts/capability/answer/answer_pipeline/test_retrieve.py --portable
   python3 scripts/capability/answer/answer_pipeline/test_retrieve.py
-  (또는 pytest)
 
-종료 코드: 0=실행된 검증 성공(SKIP 가능), 1=FAIL/ERROR
+종료 코드: 0=선택한 범위 전부 성공, 1=실패·오류·건너뛴 검사 있음
 
 ## Changelog
 
@@ -31,11 +31,17 @@ from __future__ import annotations
 
 __version__ = "1.2.0"
 
+import argparse
+from contextlib import redirect_stdout
+import io
+import json
 import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import yaml
 
@@ -204,7 +210,6 @@ class TestDomainVocabIntegration(unittest.TestCase):
         활성 그룹의 별칭은 전부, 그룹을 활성화하지 않는 별칭 키는 질문에 나왔을 때 실린다.
         기대값은 실제 사전에서 읽는다(사전이 바뀌어도 이 시험은 투영만 본다).
         """
-        import json
         from retrieve import DOMAIN_SYNONYMS_PATH_TEMPLATE, build_vocab_snapshot
 
         syn = json.loads(Path(str(DOMAIN_SYNONYMS_PATH_TEMPLATE).format(N=1)).read_text())
@@ -515,10 +520,83 @@ class TestCrossWGRetrieval(unittest.TestCase):
                                 f"🔴 cross-WG seed 를 넣었는데 hit 이 단일 WG ({hit_wgs})")
 
 
+class TestPortableVocabulary(unittest.TestCase):
+    """실제 질문 CLI가 임시 사전과 기능 카탈로그에서 만드는 조회 기록을 확인한다."""
+
+    def test_dictionary_gap_and_recovery_with_same_question(self):
+        import generate_answer
+        import retrieve
+
+        query = "fixture"
+        client = mock.Mock()
+        catalog = mock.Mock()
+        catalog.enumerate_ies_by_prefix.return_value = []
+        catalog.enumerate_sections_by_prefix.return_value = [
+            {"sectionNumber": "7.4.1.5", "sectionTitle": "Fixture", "chunkId": "fixture-1"}]
+        modules = {
+            "qdrant_client": SimpleNamespace(QdrantClient=mock.Mock(return_value=client)),
+            "catalog_helpers": catalog,
+            "deliberation_context": SimpleNamespace(build_deliberation_context=mock.Mock(return_value={})),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            features = root / "feature_catalog.yaml"
+            features.write_text(yaml.safe_dump({"features": [{
+                "name": "Synthetic feature", "spec_body_terms": [query],
+                "related_sections": [{"spec": "38.211", "section": "7.4.1.5"}],
+            }]}), encoding="utf-8")
+            output = root / "logs/capability/answer/improvements/sample_retrieval_log_v3_dryrun.json"
+
+            def run_cli():
+                captured = io.StringIO()
+                argv = ["generate_answer.py", "--q", "sample", "--question-text", query, "--ran-number", "1"]
+                with mock.patch.object(sys, "argv", argv), redirect_stdout(captured):
+                    generate_answer.main()
+                return captured.getvalue(), json.loads(output.read_text(encoding="utf-8"))
+
+            with (
+                mock.patch.dict(sys.modules, modules),
+                mock.patch.object(generate_answer, "PROJECT_ROOT", root),
+                mock.patch.object(retrieve, "DOMAIN_SYNONYMS_PATH_TEMPLATE", root / "RAN{N}.json"),
+                mock.patch.object(retrieve, "FEATURE_CATALOG_VERIFIED_PATH", features),
+                mock.patch.object(retrieve, "_feature_catalog", None),
+            ):
+                # A matching shared feature exists, but the WG dictionary is missing.
+                text, log = run_cli()
+                vocab = log["_domain_vocab"]
+                self.assertEqual(vocab["expanded_queries"], [query])
+                self.assertEqual(vocab["activated_synonym_groups"], [])
+                self.assertIsNone(vocab["synonyms_version"])
+                self.assertIn("domain_synonyms.json", vocab["vocab_gaps"][0])
+                self.assertIn("RAN1", vocab["vocab_gaps"][0])
+                self.assertIn("0 activated groups / 1 expanded queries / 1 known gaps", text)
+                self.assertIn("0 IE / 0 sections / 0 cap chunks", text)
+                for key in ("ie_enums", "section_enums", "capability_enums"):
+                    self.assertEqual(log["v3_catalog_enum"][key], [])
+                self.assertEqual(catalog.method_calls, [])
+                client.close.assert_called_once_with()
+
+                (root / "RAN1.json").write_text(json.dumps({
+                    "metadata": {"version": "synthetic"},
+                    "synonyms": {"example": {"ts_terms": [query, "alternative"],
+                                              "related_ies_38_331": ["FixtureConfig-r17"]}},
+                }), encoding="utf-8")
+                text, log = run_cli()
+                self.assertEqual(log["_domain_vocab"]["expanded_queries"], [query, "alternative"])
+                self.assertEqual(log["_domain_vocab"]["vocab_gaps"], [])
+                self.assertEqual(log["_catalog_candidate_seeds"]["ie_prefixes"], ["FixtureConfig"])
+                self.assertIn("1 activated groups / 2 expanded queries / 0 known gaps", text)
+                self.assertIn("0 IE / 1 sections / 0 cap chunks", text)
+                catalog.enumerate_ies_by_prefix.assert_called_once_with(client, "ran2_ts_asn1_chunks", "FixtureConfig")
+                catalog.enumerate_sections_by_prefix.assert_called_once_with(
+                    client, "ran1_ts_sections", "7.4.1", spec="38.211")
+                row, = log["v3_catalog_enum"]["ie_enums"]
+                self.assertEqual((row["status"], row["count"]), ("completed", 0))
+                self.assertEqual(client.close.call_count, 2)
+
+
 class TestOfflineRetrievalLifecycle(unittest.TestCase):
     def test_invalid_dictionary_and_catalog_do_not_poison_corrected_retry(self):
-        import json
-        from unittest import mock
         import retrieve
         with tempfile.TemporaryDirectory() as directory:
             dictionary = Path(directory) / "synonyms.json"
@@ -542,7 +620,6 @@ class TestOfflineRetrievalLifecycle(unittest.TestCase):
                 self.assertEqual(retrieve.load_feature_catalog(), {"features": []})
 
     def test_snapshot_reads_one_dictionary_version_and_reuses_matching_groups(self):
-        from unittest import mock
         import retrieve
         dictionary = {"metadata": {"version": "fixture"}, "synonyms": {
             "fixture_group": {"ts_terms": ["fixture", "alternative", "alternative"],
@@ -557,7 +634,6 @@ class TestOfflineRetrievalLifecycle(unittest.TestCase):
 
     def test_vocab_module_import_needs_no_qdrant_dependency(self):
         import importlib.util
-        from unittest import mock
         spec = importlib.util.spec_from_file_location("retrieve_without_qdrant", PIPELINE_DIR / "retrieve.py")
         module = importlib.util.module_from_spec(spec)
         with mock.patch.dict(sys.modules, {"qdrant_client": None}):
@@ -565,14 +641,14 @@ class TestOfflineRetrievalLifecycle(unittest.TestCase):
         self.assertTrue(module._term_in_query("fixture", "fixture에서"))
 
     def test_live_probe_closes_client_after_success_or_unavailable_service(self):
-        from unittest import mock
         for unavailable in (False, True):
             client = mock.Mock()
             if unavailable:
                 client.get_collections.side_effect = OSError("synthetic unavailable")
             case = unittest.TestCase()
             with self.subTest(unavailable=unavailable), \
-                    mock.patch("qdrant_client.QdrantClient", return_value=client):
+                    mock.patch.dict(sys.modules, {"qdrant_client": SimpleNamespace(
+                        QdrantClient=mock.Mock(return_value=client))}):
                 try:
                     if unavailable:
                         with self.assertRaises(OSError):
@@ -586,9 +662,6 @@ class TestOfflineRetrievalLifecycle(unittest.TestCase):
             client.close.assert_called_once_with()
 
     def test_self_test_closes_client_on_success_failure_interrupt_and_empty_catalog(self):
-        import contextlib
-        import io
-        from unittest import mock
         import retrieve
         feature = {"name": "synthetic", "related_sections": []}
         empty = {"ie_enums": [], "section_enums": [], "capability_enums": []}
@@ -598,12 +671,13 @@ class TestOfflineRetrievalLifecycle(unittest.TestCase):
             catalog = {"features": [] if isinstance(failure, SystemExit) else [feature]}
             search = {"side_effect": failure} if failure and not isinstance(failure, SystemExit) else {"return_value": empty}
             with self.subTest(failure=type(failure).__name__), \
-                    mock.patch("qdrant_client.QdrantClient", return_value=client), \
+                    mock.patch.dict(sys.modules, {"qdrant_client": SimpleNamespace(
+                        QdrantClient=mock.Mock(return_value=client))}), \
                     mock.patch.object(retrieve, "load_feature_catalog", return_value=catalog), \
                     mock.patch.object(retrieve, "feature_to_retrieval_seeds", return_value=seeds), \
                     mock.patch.object(retrieve, "search_with_catalog_enum", **search) as query, \
                     mock.patch.object(retrieve.spec_registry, "specs", return_value=[]), \
-                    contextlib.redirect_stdout(io.StringIO()):
+                    redirect_stdout(io.StringIO()):
                 if failure is None:
                     self.assertEqual(retrieve.main(), 0)
                 else:
@@ -618,21 +692,52 @@ class TestOfflineRetrievalLifecycle(unittest.TestCase):
                 self.assertEqual(client.close.call_count, 2)
 
 
-def main():
-    # unittest runner
-    loader = unittest.TestLoader()
-    suite = unittest.TestSuite()
-    suite.addTests(loader.loadTestsFromTestCase(TestDomainVocabIntegration))
-    suite.addTests(loader.loadTestsFromTestCase(TestChapterContextIntegration))
-    suite.addTests(loader.loadTestsFromTestCase(TestCatalogEnumeration))
-    suite.addTests(loader.loadTestsFromTestCase(TestCrossWGRetrieval))
-    suite.addTests(loader.loadTestsFromTestCase(TestFeatureCatalog))
-    suite.addTests(loader.loadTestsFromTestCase(TestOfflineRetrievalLifecycle))
+def _suite(loader, *, portable):
+    if portable:
+        cases = (TestChapterContextIntegration, TestPortableVocabulary, TestOfflineRetrievalLifecycle)
+    else:
+        cases = (TestDomainVocabIntegration, TestChapterContextIntegration, TestCatalogEnumeration,
+                 TestCrossWGRetrieval, TestFeatureCatalog, TestPortableVocabulary, TestOfflineRetrievalLifecycle)
+    suite = unittest.TestSuite(loader.loadTestsFromTestCase(case) for case in cases)
+    if portable:
+        # Explicitly select only registry checks. Other cross-WG tests inspect live partitions.
+        registry_checks = {
+            "test_sot_registry_resolves_wg_for_every_corpus_spec",
+            "test_collection_dispatch_matches_sot_for_every_registered_spec",
+            "test_registered_specs_span_multiple_wgs",
+        }
+        for method in loader.getTestCaseNames(TestCrossWGRetrieval):
+            if method in registry_checks:
+                suite.addTest(TestCrossWGRetrieval(method))
+    return suite
 
-    runner = unittest.TextTestRunner(verbosity=2)
-    result = runner.run(suite)
-    sys.exit(0 if result.wasSuccessful() else 1)
+
+def load_tests(loader, standard_tests, pattern):
+    """Keep unittest discovery offline. Invoke the script directly for the live suite."""
+    print("test_retrieve.py --portable (unittest, DB 연결 없음)", file=sys.stderr)
+    return _suite(loader, portable=True)
+
+
+class _CompleteResult(unittest.TextTestResult):
+    """Keep individual skips visible and reserve CLI success for a complete run."""
+
+    def wasSuccessful(self):
+        return super().wasSuccessful() and not self.skipped
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--portable", action="store_true",
+                        help="배포한 규격 선언과 합성 조회 기록만 검증한다 (DB 연결 없음)")
+    args = parser.parse_args(argv)
+    scope = "--portable (DB 연결 없음)" if args.portable else "전체 통합 (RAN1~5 사전 및 Qdrant)"
+    print(f"test_retrieve.py {scope}", file=sys.stderr)
+    runner = unittest.TextTestRunner(verbosity=2, resultclass=_CompleteResult)
+    result = runner.run(_suite(unittest.TestLoader(), portable=args.portable))
+    if result.skipped:
+        print(f"검사 미완료 — 건너뛴 검사 {len(result.skipped)}건", file=sys.stderr)
+    return 0 if result.wasSuccessful() else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

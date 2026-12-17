@@ -32,6 +32,7 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".git").exists()
 sys.path.insert(0, str(ROOT / "scripts/common/common"))
 import axis  # noqa: E402
 import ftp_listing  # noqa: E402
+from source_http import source_headers  # noqa: E402
 
 
 def sha256(path: Path) -> str:
@@ -253,7 +254,8 @@ def download_one(root: Path, source: Path, job: dict, previous: dict | None,
     temporary = None
     try:
         request_args = {'stream': True, 'timeout': (30, 120),
-                        'headers': {'Accept-Encoding': 'identity'}, 'allow_redirects': False}
+                        'headers': {**source_headers(), 'Accept-Encoding': 'identity'},
+                        'allow_redirects': False}
         if transport:
             request_args['json'] = transport['selection']
         with (poster if transport else getter)(request_url, **request_args) as response:

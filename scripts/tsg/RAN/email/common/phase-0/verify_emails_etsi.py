@@ -25,7 +25,7 @@ from contextlib import closing
 
 import requests
 
-from common import HEADERS, NR_CUTOFF_YYYYMM, WG_LIST_NAMES, WORKSPACE_ROOT, audit_log_path, is_nr_archive_code, source_path, archive_links
+from common import source_headers, NR_CUTOFF_YYYYMM, WG_LIST_NAMES, WORKSPACE_ROOT, audit_log_path, is_nr_archive_code, source_path, archive_links
 
 sys.path.insert(0, str(WORKSPACE_ROOT / 'scripts' / 'common' / 'common'))
 from atomic_io import write_json_atomic
@@ -40,7 +40,7 @@ def fetch_etsi_archives(wg_key: str, session: requests.Session):
     list_name = WG_LIST_NAMES[wg_key]
     url = f"{BASE_URL}?A0={list_name}"
     try:
-        with closing(session.get(url, headers=HEADERS, timeout=45, allow_redirects=False)) as resp:
+        with closing(session.get(url, headers=source_headers(), timeout=45, allow_redirects=False)) as resp:
             if resp.status_code != 200:
                 return None, resp.status_code, f"http_status_{resp.status_code}", url
             codes = {code for code, _ in archive_links(resp.text, wg_key)}

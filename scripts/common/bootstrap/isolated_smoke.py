@@ -370,6 +370,8 @@ class Environment:
         self.save()
 
     def install_python(self):
+        # A fresh venv has no profile marker. Keep installation and inventory on CPU.
+        profile = "cpu"
         mode = os.environ.get("SPECTRA_PYTHON_DOWNLOAD_MODE", "auto")
         if mode not in {"auto", "bounded", "pip"}:
             raise ValueError("unsupported_package_download_mode")
@@ -391,7 +393,7 @@ class Environment:
         runner_here = runner_tools + "/scripts/common/bootstrap/"
         self.document["requirements_sha256"] = manifest["scripts/common/bootstrap/requirements.txt"]
         self.document["python_bootstrap_source"] = {"contract_sha256": contract_sha, "files": manifest,
-                                                     "runner_root": runner_tools, "download_mode": mode,
+                                                     "runner_root": runner_tools, "profile": profile, "download_mode": mode,
                                                      "wheel_transfer_mode": transfer_mode,
                                                      "original_env_venv_cache_or_data_copied": False}
         self.save()
@@ -405,21 +407,17 @@ class Environment:
                                                          for name, digest in manifest.items()))
             self.recorded("create-python-bootstrap-tools", ["docker", "exec", self.outer, "mkdir", "-p", outer_tools])
             self.recorded("copy-python-bootstrap-source", ["docker", "cp", str(stage) + "/.", self.outer + ":" + outer_tools])
-            # Keep the previous manual probe path, with the exact same captured
-            # requirements bytes as the source contract used by the installer.
-            self.recorded("copy-requirements-only", ["docker", "cp", str(stage / "scripts/common/bootstrap/requirements.txt"),
-                          self.outer + ":/work/preflight-requirements.txt"])
             self.recorded("verify-python-bootstrap-source", ["docker", "exec", self.outer, "sha256sum", "-c", outer_tools + "/source.sha256"])
         self.recorded("create-fresh-venv", self.runner_command("python3", "-m", "venv", "/workspace/preflight-venv"))
         self.recorded("bootstrap-pip-pinned", self.runner_command("/workspace/preflight-venv/bin/python", "-m", "pip", "install", "pip==" + BOOTSTRAP_PIP))
         self.document["pip_profile"] = {"version": BOOTSTRAP_PIP, "timeout_seconds": 120, "resume_retries": 10}
+        package_args = ["--profile", profile, "--requirements", runner_here + "requirements.txt"]
         self.recorded("pip-install-fresh", self.runner_command("/workspace/preflight-venv/bin/python", "-B",
-                      runner_here + "install_python_packages.py", "--execute", "--mode", mode,
-                      "--transfer-mode", transfer_mode,
-                      "--requirements", runner_here + "requirements.txt", "--cache-root", "/workspace/python-downloads"))
+                      runner_here + "install_python_packages.py", *package_args, "--execute", "--mode", mode,
+                      "--transfer-mode", transfer_mode, "--cache-root", "/workspace/python-downloads"))
         self.recorded("pip-check", self.runner_command("/workspace/preflight-venv/bin/python", "-m", "pip", "check"))
         self.recorded("python-package-inventory", self.runner_command("/workspace/preflight-venv/bin/python", "-B",
-                      runner_here + "collect_python_inventory.py", "--requirements", runner_here + "requirements.txt",
+                      runner_here + "collect_python_inventory.py", *package_args,
                       "--output", "/workspace/python-package-inventory.json"))
         self.document["python_package_inventory"] = "/workspace/python-package-inventory.json"
         self.document["state"] = "fresh_python_packages_installed"

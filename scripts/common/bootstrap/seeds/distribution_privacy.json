@@ -4141,7 +4141,7 @@
     {
       "path": "scripts/capability/answer/answer_pipeline/test_audit_gates.py",
       "input_sha256": "6a1846a4fca9eee95c89bce856c75066358d7206793aeddc2c7d731fba688bba",
-      "output_sha256": "c173c2d2bf26a1df0a24e00e56fd6edf9c3453cff247414de16bc1e294eec824",
+      "output_sha256": "1dad2f35c8a23adec4047bce29cf9b012735f7f064f93829e54153f71f14390b",
       "rules": [
         {
           "path": "scripts/capability/answer/answer_pipeline/test_audit_gates.py",

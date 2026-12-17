@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BASE = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'meetings'))
-from ran_common import write_text_atomic
+from ran_common import source_headers, write_text_atomic
 
 TSG_OF = {
     "RAN1": "tsg_ran", "RAN2": "tsg_ran", "RAN3": "tsg_ran", "RAN4": "tsg_ran", "RAN5": "tsg_ran",
@@ -48,16 +48,13 @@ def discover_releases(wg):
             found.append((int(m.group(1)), p.name))
     return [name for _, name in sorted(found)]
 
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-}
-
 
 def extract_ftp_url_from_portal(portal_url):
     if not portal_url or portal_url == '-':
         return ''
+    headers = source_headers()
     try:
-        r = requests.get(portal_url, headers=HEADERS, timeout=15)
+        r = requests.get(portal_url, headers=headers, timeout=15)
         r.raise_for_status()
         m = re.search(r"window\.location\.href='(https://www\.3gpp\.org/ftp/[^']+)'", r.text)
         if m:

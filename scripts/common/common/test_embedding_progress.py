@@ -10,12 +10,16 @@ import ast
 from contextlib import redirect_stdout
 import hashlib
 import io
+import os
+import runpy
+import sys
 from pathlib import Path
 import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
+import gpu_duty
 from embedding_progress import EmbeddingProgress
 
 ROOT = next(path for path in Path(__file__).resolve().parents if (path / ".git").exists())
@@ -37,6 +41,62 @@ def tracker(texts, *, existing=()):
     progress = EmbeddingProgress(chunks, existing_ids=set(existing), point_id=lambda row: row["id"],
                                  text_of=lambda row: row["text"], clock=clock)
     return progress, clock
+
+
+class BatchRestTests(unittest.TestCase):
+    def tearDown(self):
+        gpu_duty.rest_ratio.cache_clear()
+
+    def test_defaults_and_explicit_workload_settings(self):
+        for profile, cuda, override, expected in (
+            ("cpu", True, None, 0), ("gpu", False, None, 0), ("gpu", True, None, 0.5),
+            ("gpu", True, "0", 0), ("cpu", False, "0.25", 0.25),
+        ):
+            env = {"SPECTRA_INSTALL_PROFILE": profile}
+            if override is not None:
+                env["SPECTRA_GPU_REST"] = override
+            available = Mock(return_value=cuda)
+            torch = SimpleNamespace(cuda=SimpleNamespace(is_available=available))
+            gpu_duty.rest_ratio.cache_clear()
+            with self.subTest(env=env, cuda=cuda), patch.dict(os.environ, env, clear=True), \
+                    patch.dict(sys.modules, torch=torch), patch.object(gpu_duty, "time") as timer:
+                timer.monotonic.side_effect = [2, 10]
+                self.assertEqual(gpu_duty.rested(lambda: "batch"), "batch")
+                self.assertEqual(gpu_duty.rest_ratio(), expected)
+                if expected:
+                    timer.sleep.assert_called_once_with(8 * expected)
+                else:
+                    timer.sleep.assert_not_called()
+                self.assertEqual(available.call_count, int(profile != "cpu" and override is None))
+
+    def test_invalid_ratio_fails_before_encoding(self):
+        for value in ("-1", "nan", "inf", "typo"):
+            with patch.dict(os.environ, SPECTRA_GPU_REST=value), self.assertRaises(ValueError):
+                gpu_duty.rested(self.fail)
+
+    def test_invalid_override_fails_at_import_without_loading_torch(self):
+        with patch.dict(os.environ, SPECTRA_GPU_REST="nan"), patch.dict(sys.modules, torch=None):
+            with self.assertRaisesRegex(ValueError, "SPECTRA_GPU_REST"):
+                runpy.run_path(gpu_duty.__file__)
+
+    def test_no_phantom_rest_in_cpu_progress(self):
+        progress, clock = tracker(["a", "bb"])
+        observed = []
+        progress.report = lambda line: observed.append(progress.snapshot())
+
+        def encode():
+            clock.advance(1)
+            return [[1]]
+
+        def wrapper(fn):
+            result = fn()
+            self.assertEqual(progress.snapshot()["phase"], "encoded")
+            clock.advance(1)
+            return result
+
+        progress.embed(["a"], encode, initialize=lambda: None, around=wrapper, rest_ratio=0)
+        self.assertEqual(progress.snapshot()["rest_seconds"], 0)
+        self.assertEqual([row["eta_embedding_seconds"] for row in observed if row["phase"] == "encoded"], [2])
 
 
 class EmbeddingProgressTests(unittest.TestCase):
@@ -338,7 +398,7 @@ class EmbeddingProgressTests(unittest.TestCase):
                 namespace = dict(hashlib=hashlib, time=SimpleNamespace(time=clock), EmbeddingProgress=Progress,
                                  load_all_chunks=lambda *args, **kwargs: chunks, local_encoder_for=lambda name: None,
                                  load_local_encoder=lambda encoder: clock.advance(7), embed_local=encode,
-                                 rested=lambda fn, *args, **kwargs: fn(*args, **kwargs), REST=0.0, QdrantManager=Manager,
+                                 rested=lambda fn, *args, **kwargs: fn(*args, **kwargs), rest_ratio=lambda: 0.0, QdrantManager=Manager,
                                  PointStruct=lambda **kwargs: SimpleNamespace(**kwargs), count_tokens=len)
                 path = ROOT / f"scripts/tsg/RAN/formal/RAN{wg}/phase-7/qdrant/01_load_qdrant.py"
                 selected = []

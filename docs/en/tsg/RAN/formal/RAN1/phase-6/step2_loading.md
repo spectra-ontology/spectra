@@ -45,7 +45,7 @@ A read-only comparison of the 119,377 TDocs in `ran1_tdoc_chunks` at the time fo
 | Input limit | 8,192 tokens. The loader truncates longer chunks before loading and reports the number truncated |
 | Load batch | 128 chunks (GPU microbatch of 4) |
 
-> The loader pauses between embedding batches for the time spent embedding multiplied by the rest ratio. `scripts/common/common/gpu_duty.py` sets the default ratio, which you can change with `SPECTRA_GPU_REST`. This manages GPU load. Estimate total load time by multiplying the active processing time by one plus the rest ratio. The pause does not change the batches or their vectors.
+> The pause after each batch equals its embedding time multiplied by the rest ratio. The default is 0 on CPU and 0.5 on CUDA. Set `SPECTRA_GPU_REST` to adjust it. Estimate file I/O and uploads separately.
 
 `scripts/common/common/embedding_registry.py` specifies the model, dimensions, and input limit per collection. The loader reads those settings. Embeddings run locally without an external per-token embedding charge.
 

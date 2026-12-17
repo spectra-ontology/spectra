@@ -27,6 +27,7 @@ spec = importlib.util.spec_from_file_location('bounded_smoke', HERE/'run_smoke.p
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
 from bootstrap.process_stream import stop_process_group
+from common import credentials
 
 
 class SmokeTests(unittest.TestCase):
@@ -75,7 +76,8 @@ class SmokeTests(unittest.TestCase):
                     copy_to.mkdir()
                     return {'files': 0}
                 def first_child(_argv, **kwargs):
-                    # Retain only the scheduling value; credentials never enter assertions.
+                    password = kwargs['env']['NEO4J_PASSWORD']
+                    self.assertTrue(len(password) == 48 and all(c in "0123456789abcdef" for c in password))
                     child_rest.append(kwargs['env']['SPECTRA_GPU_REST'])
                     return types.SimpleNamespace(wait=lambda **_kwargs: 0, returncode=1)
                 stack.enter_context(patch.dict(sys.modules, modules))
@@ -704,7 +706,7 @@ class SmokeTests(unittest.TestCase):
 
     def test_created_service_requires_evidence_from_this_run_and_daemon(self):
         root = Path('/fixture/smoke/source')
-        password = smoke.secrets.token_urlsafe(24)
+        password = credentials.generate_neo4j_password()
         inspection = types.SimpleNamespace(returncode=0, stdout=json.dumps([
             self.docker_container('fixture', root, password)]).encode())
         def read_docker(argv, **_kwargs):
@@ -766,7 +768,7 @@ class SmokeTests(unittest.TestCase):
             stack.enter_context(patch.object(smoke, 'download', return_value={'sha256': 'fixture-sha'}))
             stack.enter_context(patch.object(smoke.subprocess, 'run', side_effect=inspect))
             stack.enter_context(patch.object(smoke.subprocess, 'Popen', side_effect=start_step))
-            stack.enter_context(patch.object(smoke.secrets, 'token_urlsafe', return_value='synthetic-run-password'))
+            stack.enter_context(patch.object(credentials, 'generate_neo4j_password', return_value='synthetic-run-password'))
             args = types.SimpleNamespace(work_dir=Path(temporary) / 'run', allow_cpu=True)
             with self.assertRaisesRegex(smoke.Refused, 'original smoke step failed: infra.qdrant'):
                 smoke.execute(args, smoke.manifest(smoke.DEFAULT_MANIFEST))

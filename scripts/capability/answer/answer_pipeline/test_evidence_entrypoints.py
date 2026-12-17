@@ -90,7 +90,8 @@ class EvidenceEntrypointTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()):
             self.assertEqual(generator.main(), 0)
         self.assertEqual(run.call_args.args, ('maintain', self.request, self.output, self.config))
-        self.assertEqual(run.call_args.kwargs, {'timeout': 23, 'max_calls': 6})
+        self.assertEqual(run.call_args.kwargs, {'timeout': 23, 'max_calls': 6,
+                                                'resume': False, 'response_path': None})
         self.retrieval.assert_not_called()
         receipt = workflow.strict_json((self.output / 'receipt.json').read_bytes())
         self.assertEqual(receipt['physical_dispatches'], self.transport.call_count)

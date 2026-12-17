@@ -18,14 +18,16 @@ letter < f (Rel-14 이하, pre-NR)는 제외.
     python3 src/scripts/specs/collect_release_finals.py --specs 38.331 38.133
     python3 src/scripts/specs/collect_release_finals.py --wg RAN1
 """
-import argparse, csv, io, os, re, ssl, tempfile, time, urllib.request, zipfile
+import argparse, csv, io, os, re, ssl, sys, tempfile, time, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(WORKSPACE.parent / "common"))
+from source_http import source_headers  # noqa: E402
+
 SPECS_ROOT = WORKSPACE / "data" / "data_raw" / "specs"
 INDEX_CSV = WORKSPACE / "data" / "data_raw" / "specs" / "spec_release_index.csv"
-UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0"}
 CTX = ssl.create_default_context()
 MIN_RELEASE = 15  # Rel-15 (NR 시작) 이후만
 NON_VERSION_TOKENS = {"sdl"}  # 별도 SDL 다이어그램 패키지
@@ -46,11 +48,12 @@ def archive_url(spec):
 
 def _fetch(url, timeout, retries=3):
     """요청 실패 시 대기 시간을 선형으로 늘려 재시도한다."""
+    headers = source_headers()
     last = None
     for attempt in range(retries):
         try:
             with urllib.request.urlopen(
-                urllib.request.Request(url, headers=UA), context=CTX, timeout=timeout
+                urllib.request.Request(url, headers=headers), context=CTX, timeout=timeout
             ) as response:
                 return response.read()
         except Exception as e:

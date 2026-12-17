@@ -34,7 +34,7 @@
 | `test_qdrant_generation.py` | 합성 페이지 응답으로 세대 교체·이메일 정리의 반복 커서 거부, 삭제 범위, 종료 페이지 확인과 실패 시 staging 보존을 검사한다. 실제 서비스·모델을 호출하지 않는다 |
 | `evidence_workflow.py` | maintain/recover의 단계별 입력과 현재 에이전트의 판단 결과를 검증·재개한다. 명시한 runner로 자동 CLI 실행도 선택할 수 있다. 입력·첫 출력·실패·단계 기록을 해시로 연결하고 저장 응답을 재생해 등록 결과와 답변의 일치를 검증한다. `../bootstrap/run_evidence_workflow.py`가 실행하고 답변·feature 계획의 생성 코드와 검증기가 등록 결과를 확인한다 |
 | `ftp_listing.py` | 공식 FTP 목록의 파일·폴더·전체 항목과 원문 검증 기록을 대조한다. 회의 URL 수집기와 bootstrap 다운로더가 원격 신원·로컬 파일명·수집 범위를 같은 규칙으로 대조한다 |
-| `gpu_duty.py` | 로컬 GPU 대량 임베딩의 대기 시간(`rested`). 임베딩에 걸린 시간에 대기 비율(`SPECTRA_GPU_REST`, 기본값은 파일 안)을 곱한 시간만큼 배치 사이에 휴지시간을 둔다. 컬렉션을 채우는 적재기(formal phase-6~9 · email phase-2/3 · answer 개선 적용)만 `embed_local` 을 이것으로 감싼다. 질의 임베딩은 감싸지 않는다 |
+| `gpu_duty.py` | 대량 임베딩 배치 후 계산 시간에 비례해 대기한다. 기본 비율은 CPU 0, CUDA 0.5이며 업무 구축은 `SPECTRA_GPU_REST`로 조정한다. 검색 질의에는 적용하지 않는다. |
 | `atomic_io.py` | 텍스트·JSON·복사본을 임시 파일에서 완성한 뒤 교체하거나 새 경로에 게시한다. 기존 권한과 저장소 writer의 공용 inode 잠금을 제공하며, 비공개 상태 파일·검증 기록의 권한은 호출자가 지정한다. `publish_json_set`·`publish_text_set`은 같은 디렉토리의 묶음을 준비해 순차 교체하고 실패 시 이전 파일을 복원한다. 복원 실패 시 복구 사본을 보존한다. 묶음의 순차 가시성·writer 조율·전원 장애 동기화는 호출자의 계약이다. |
 | `http_json.py` | 표준 라이브러리만으로 JSON POST를 보낸다. 청크 조회 · 의미검색 · spec 존재 조회 · WG 엔티티 조회의 HTTP 처리를 공유하며, 인코더나 비밀값 설정을 실행하지 않는다 |
 | `local_model.py` | 로컬 bge-m3의 저장소·고정 revision·파일 해시를 선언한다. 모델 준비·환경 점검과 실제 tokenizer·encoder가 같은 스냅샷을 사용한다 |

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Offline search-parameter provenance and lossless receipt-reference tests.
+"""Offline retrieval provenance, explicit answer seals and receipt-reference tests.
 
 The writer is imported without running its CLI. Driver search/run_probes functions
-are isolated from their actual AST; encoders, sibling imports and HTTP are mocked.
+are isolated from their actual AST. CLI round trips exercise the real offline
+audit readers. Encoders and HTTP are mocked.
 No corpus, case, credential, model or scientific result is used.
 """
 from __future__ import annotations
@@ -351,6 +352,251 @@ class ProbeParameterTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.driver['search'](collection, [0.1], release_filter=release)
                 self.qpost.assert_not_called()
+
+
+class AuditInputTests(unittest.TestCase):
+    """Writer CLI와 감사 리더 사이의 봉인·조회 이력 계약을 확인한다."""
+
+    def setUp(self):
+        self.stack = contextlib.ExitStack()
+        self.addCleanup(self.stack.close)
+        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        self.log = self.root / "retrieval_log.json"
+        self.answer = self.root / writer.PRIMARY_ANSWER_NAME
+        self.answer.write_bytes(b"draft\r\n")
+        self.chunks = self.save("chunks", [{"chunkId": "source-1", "text": "source body"}])
+        self.probes = self.save("probes", [{"name": "p1", "hits": [{"chunkId": "other-1"}]}])
+        self.sweep = {"spec": "38.999", "sections_enumerated": 3, "candidates_read": ["5.1"]}
+        self.hits = [{"chunkId": "other-1", "reason": "본문 회수 실패", "read_chars": 0}]
+        self.membership = {
+            "tool": "corpus_membership.py", "collections": ["fixture"],
+            "results": [{"spec": "38.998", "verdict": "OUT", "collections_searched": 1,
+                         "qdrant_hits": [], "disk_dirs": [], "method": "fixture"}]}
+        self.stack.enter_context(mock.patch("urllib.request.urlopen", side_effect=AssertionError("no HTTP")))
+        self.stack.enter_context(mock.patch.dict(writer._MODULE_CACHE, {"board_semantic_probe": None}))
+        self.stack.enter_context(mock.patch.object(writer, "_git_state", return_value={}))
+        self.stack.enter_context(mock.patch.object(writer, "_infra", return_value={}))
+        self.audit = writer._sibling_module("audit_answer")
+        self.assertIsNotNone(self.audit)
+
+    def save(self, name, value):
+        path = self.root / (name + ".json")
+        path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def read(self):
+        return json.loads(self.log.read_text(encoding="utf-8"))
+
+    def snapshot(self):
+        return {path.name: path.read_bytes() for path in self.root.iterdir()}
+
+    def run_cli(self, *args):
+        argv = ["writer", "--log", str(self.log), *map(str, args)]
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()) as stdout, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(writer.main(), 0)
+        if "--dry-run" in args:
+            return json.loads(stdout.getvalue())
+
+    def assert_rejected(self, *args):
+        before = self.snapshot()
+        with self.assertRaises(SystemExit):
+            self.run_cli(*args)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_draft_is_unsealed_even_with_explicit_path_and_web_checks(self):
+        receipts = self.save("web", [])
+        with mock.patch.object(writer, "build_answer_binding", side_effect=AssertionError("implicit seal")):
+            for extra in ((), ("--answer", self.answer, "--web-receipts", receipts)):
+                with self.subTest(extra=extra):
+                    plan = self.run_cli("--chunks", self.chunks, *extra, "--dry-run")
+                    self.assertIsNone(plan["answer_sha256"])
+                    self.run_cli("--chunks", self.chunks, *extra)
+                    self.assertFalse(set(writer.ANSWER_BINDING_KEYS) & self.read()["provenance"].keys())
+                    self.assertTrue(self.audit.check_answer_hand_patch(self.answer, self.read())["unknown"])
+                    self.answer.write_bytes(b"revised draft\r\n")
+
+    def test_only_seal_binds_raw_bytes_and_chunk_refresh_keeps_original_binding(self):
+        self.run_cli("--chunks", self.chunks)
+        self.run_cli("--seal-answer")
+        prior = self.read()["provenance"]
+        self.assertEqual(prior["answer_sha256"], hashlib.sha256(self.answer.read_bytes()).hexdigest())
+        self.assertEqual(prior["answer_ref"], self.answer.name)
+        self.assertTrue(prior["answer_sealed_at"])
+        self.assertTrue(self.audit.check_answer_hand_patch(self.answer, self.read())["passed"])
+        for present in (True, False):
+            if not present:
+                self.answer.unlink()
+            with self.subTest(present=present), \
+                    mock.patch.object(writer, "build_answer_binding", side_effect=AssertionError("implicit seal")):
+                self.run_cli("--chunks", self.chunks)
+                for key in writer.ANSWER_BINDING_KEYS:
+                    self.assertEqual(self.read()["provenance"][key], prior[key])
+
+    def test_refresh_uses_the_sealed_sibling_even_when_default_answer_exists(self):
+        custom = self.root / "other_answer.md"
+        custom.write_bytes(b"final")
+        self.run_cli("--chunks", self.chunks)
+        self.run_cli("--seal-answer", "--answer", custom)
+        prior = self.read()["provenance"]
+        update = ("--toc-sweep", self.save("sweep", self.sweep))
+        self.run_cli(*update)
+        self.run_cli("--chunks", self.chunks)
+        self.assertEqual(self.read()["provenance"]["answer_sha256"], prior["answer_sha256"])
+        self.assertEqual(self.run_cli("--seal-answer", "--dry-run")["answer_ref"], custom.name)
+        custom.write_bytes(b"changed")
+        self.assert_rejected(*update)
+        custom.unlink()
+        self.answer.write_bytes(b"final")
+        self.assert_rejected("--seal-answer")
+        custom.symlink_to(self.answer)
+        self.assert_rejected("--seal-answer")
+        self.assertIsNone(writer.resolve_answer_path(
+            self.log, None, {**prior, "answer_ref": f"../{self.root.name}/{self.answer.name}"})[0])
+
+    def test_probe_replacement_rechecks_current_event_and_keeps_history(self):
+        self.run_cli("--chunks", self.chunks, "--probe-results", self.probes)
+        self.run_cli("--seal-answer")
+        self.answer.write_bytes(b"second")
+        event = {"reason": "retry", "reprobed": ["p1"],
+                 "answer_sha256_after": hashlib.sha256(self.answer.read_bytes()).hexdigest()}
+        self.run_cli("--regenerations", self.save("events", event))
+        p2 = [{"name": "p2", "hits": []}]
+        replace = ("--chunks", self.chunks, "--probe-results", self.save("p2", p2))
+        self.assert_rejected(*replace)
+        # 첫 봉인 전에도 현재 재생성 이력에 필요한 probe를 남긴다.
+        original = self.read()
+        self.save("retrieval_log", {**original, "provenance": {}})
+        self.assert_rejected(*replace)
+        # 기존 파일의 probe가 다른 경로로 바뀐 경우도 봉인 전에 재검사한다.
+        self.save("retrieval_log", {**original, "probes": p2})
+        self.assert_rejected("--seal-answer")
+        self.answer.write_bytes(b"third")
+        next_event = {**event, "reprobed": ["p2"],
+                      "answer_sha256_after": hashlib.sha256(self.answer.read_bytes()).hexdigest()}
+        self.run_cli(*replace, "--regenerations", self.save("events", next_event))
+        self.run_cli("--seal-answer")
+        self.assertEqual(self.read()["regenerations"], [event, next_event])
+
+    def test_regeneration_requires_actual_hash_reason_and_logged_probe_before_reseal(self):
+        self.run_cli("--chunks", self.chunks, "--probe-results", self.probes)
+        self.run_cli("--seal-answer")
+        before = self.read()["provenance"]
+        self.answer.write_bytes(b"regenerated\r\n")
+        self.assert_rejected("--chunks", self.chunks)
+        self.assert_rejected("--seal-answer")
+        self.assertFalse(self.audit.check_answer_hand_patch(self.answer, self.read())["passed"])
+        event = {"reason": "probe 재실행", "reprobed": ["p1"],
+                 "answer_sha256_after": hashlib.sha256(self.answer.read_bytes()).hexdigest()}
+        for wrong in ({"reason": " "}, {"reprobed": []}, {"reprobed": ["unrecorded"]},
+                      {"answer_sha256_after": "a" * 64}, {"answer_sha256": "b" * 64}):
+            with self.subTest(wrong=wrong):
+                self.assert_rejected("--regenerations", self.save("events", [{**event, **wrong}]))
+        events = self.save("events", {"regenerations": [event]})
+        self.run_cli("--regenerations", events)
+        self.assertEqual(self.read()["provenance"], before)
+        self.run_cli("--regenerations", events)
+        self.assertEqual(self.read()["regenerations"], [event])
+        self.run_cli("--seal-answer")
+        self.assertEqual(self.read()["provenance"]["answer_sha256"], event["answer_sha256_after"])
+        self.answer.write_bytes(b"next generation\n")
+        second = {**event, "answer_sha256_after": hashlib.sha256(self.answer.read_bytes()).hexdigest()}
+        self.run_cli("--chunks", self.chunks, "--regenerations", self.save("events", second))
+        self.assertEqual(self.read()["regenerations"], [event, second])
+        self.assertEqual(self.read()["provenance"]["answer_sha256"], event["answer_sha256_after"])
+        self.run_cli("--seal-answer")
+        self.assertEqual(self.read()["provenance"]["answer_sha256"], second["answer_sha256_after"])
+
+    def test_real_audit_consumes_inputs_and_metadata_only_update_preserves_body_and_provenance(self):
+        self.run_cli("--chunks", self.chunks, "--probe-results", self.probes,
+                     "--toc-sweep", self.save("sweep", [self.sweep]),
+                     "--hit-dispositions", self.save("hits", {"hit_dispositions": self.hits}),
+                     "--corpus-membership-receipts", self.save("membership", self.membership))
+        document = self.read()
+        self.assertTrue(self.audit.check_rule_30_clause_absence_toc_sweep(
+            "TS 38.999 has no explicit clause for the operation.", document)["passed"])
+        self.assertEqual(self.audit._collect_hit_dispositions(document), ({"other-1"}, set()))
+        self.assertTrue(self.audit.check_rule_33_hit_disposition("", document)["passed"])
+        self.assertEqual(document["corpus_membership_receipts"], self.membership)
+        self.assertEqual(self.audit._membership_verdicts(document["corpus_membership_receipts"]),
+                         {"38.998": "OUT"})
+        # 열람 진술이 없는 사유만 기록하면 실제 rank-1 검사가 이를 거부해야 한다.
+        reasons = {"other-1": "열람 대상 제외"}
+        path = self.save("hits", reasons)
+        before = self.snapshot()
+        plan = self.run_cli("--hit-dispositions", path, "--dry-run")
+        self.assertEqual(plan["audit_inputs"], ["hit_dispositions"])
+        self.assertEqual(self.snapshot(), before)
+        self.run_cli("--hit-dispositions", path)
+        self.assertEqual(self.read(), {**document, "hit_dispositions": reasons})
+        self.assertEqual(self.snapshot().keys(), before.keys())
+        self.assertFalse(self.audit.check_rule_33_hit_disposition("", self.read())["passed"])
+
+    def test_audit_inputs_cannot_supply_other_rules_evidence(self):
+        self.run_cli("--chunks", self.chunks, "--probe-results", self.probes)
+        hidden = {"toc_sweep": self.sweep}
+        event = {"reason": "retry", "reprobed": ["p1"],
+                 "answer_sha256_after": hashlib.sha256(self.answer.read_bytes()).hexdigest()}
+        hit = {"collection": "fixture", "field": "specNumber", "sample_chunkId": "other-1"}
+        result = {**self.membership["results"][0], "verdict": "IN", "qdrant_hits": [hit]}
+        for option, payload in (
+                ("--toc-sweep", {**self.sweep, "hits": [{"chunkId": "other-1", "text": "foo"}]}),
+                ("--hit-dispositions", [{**self.hits[0], **hidden}]),
+                ("--hit-dispositions", {"note": hidden, "records": self.hits}),
+                ("--regenerations", {**event, **hidden}),
+                ("--corpus-membership-receipts", [{**result, "method": hidden}]),
+                ("--corpus-membership-receipts", [{**result, "qdrant_hits": [{**hit, **hidden}]}])):
+            with self.subTest(option=option, payload=payload):
+                self.assert_rejected(option, self.save("bad", payload))
+        self.run_cli("--corpus-membership-receipts", self.save("membership", [result]))
+        self.assertEqual(self.read()["corpus_membership_receipts"]["results"], [result])
+        self.assertFalse(self.audit.check_rule_33_hit_disposition("", self.read())["passed"])
+
+    def test_invalid_inputs_reject_entire_batch_before_writing_any_file(self):
+        self.run_cli("--chunks", self.chunks)
+        valid = self.save("valid", self.hits)
+        sweep = self.save("sweep", self.sweep)
+        for option, payload in (
+                ("--toc-sweep", [{**self.sweep, "sections_enumerated": True}]),
+                ("--toc-sweep", {**self.sweep, "candidates_read": []}),
+                ("--toc-sweep", {"provenance": {"answer_sha256": "a" * 64}}),
+                ("--hit-dispositions", [{"chunkId": "x"}]),
+                ("--hit-dispositions", {"reason": "missing ID"}),
+                ("--hit-dispositions", {"x": {"chunkId": "y", "reason": "different ID"}}),
+                ("--hit-dispositions", [{**self.hits[0], "read_chars": -1}]),
+                ("--corpus-membership-receipts", []),
+                ("--corpus-membership-receipts", [{"spec": "38.998", "verdict": "maybe"}]),
+                ("--corpus-membership-receipts", {**self.membership, "collections": []})):
+            with self.subTest(option=option, payload=payload):
+                other = ("--toc-sweep", sweep) if option == "--hit-dispositions" else ("--hit-dispositions", valid)
+                self.assert_rejected("--chunks", self.chunks, *other, option, self.save("bad", payload))
+        for malformed in ('{"id": 1, "id": 2}', '[NaN]', '[1e400]', '{'):
+            path = self.root / "bad.json"
+            path.write_text(malformed, encoding="utf-8")
+            self.assert_rejected("--hit-dispositions", valid, "--toc-sweep", path)
+
+    def test_metadata_only_requires_existing_log_and_separate_operation(self):
+        args = ("--toc-sweep", self.save("sweep", self.sweep))
+        self.assert_rejected(*args)
+        self.run_cli("--chunks", self.chunks)
+        self.assert_rejected(*args, "--seal-answer")
+        self.assert_rejected(*args, "--reference-receipt", "/history", self.chunks, "")
+        self.assert_rejected(*args, *args)
+        self.assert_rejected("--toc-sweep", self.log)
+        self.assert_rejected("--chunks", self.chunks, "--seal-answer")
+
+    def test_metadata_publication_failure_keeps_original_seal_and_sidecar(self):
+        self.run_cli("--chunks", self.chunks)
+        self.run_cli("--seal-answer")
+        hits = self.save("hits", {"note": "fixture", "records": self.hits})
+        before = self.snapshot()
+        with mock.patch.object(writer.os, "replace", side_effect=OSError("replace failed")), \
+                self.assertRaisesRegex(OSError, "replace failed"):
+            self.run_cli("--hit-dispositions", hits)
+        self.assertEqual(self.snapshot(), before)
+        self.run_cli("--hit-dispositions", hits)
+        self.assertEqual(self.audit._collect_hit_dispositions(self.read()), ({"other-1"}, set()))
+        self.assertEqual(self.read()["provenance"], json.loads(before[self.log.name])["provenance"])
 
 
 class ReceiptReferenceTests(unittest.TestCase):

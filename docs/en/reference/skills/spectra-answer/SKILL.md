@@ -183,15 +183,23 @@ Follow system_prompt §0.7 step 5 and Rules 29, 30, and 33.
      Record attempted sources and reasons for failure in the audit trail.
 8. **Use the recording tool to write the ledger.** Do not transcribe retrieved text, probes,
    or external lookup records by hand.
+   Set `C` and `D` to the current case and search directories. Follow the
+   [audit input formats](../../scripts/capability/answer/README.md#retrieval-records) and include
+   only options for evidence you collected. Use `--dry-run` to check inputs first.
    ```
-   "$PY" -B scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py \
-       --chunks <chunks.json> --log <케이스>/retrieval_log.json \
-       --probes <검색작업>/probes.json --probe-results <검색작업>/probe_results.json \
-       --web-receipts <web_receipts.json>
+   C=docs/capability/answer/cases/local_question
+   D=logs/capability/answer/local_question
+   W=scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py
+   "$PY" -B "$W" --log "$C/retrieval_log.json" --chunks "$D/chunks.json" \
+       --probes "$D/probes.json" --probe-results "$D/probe_results.json" \
+       --toc-sweep "$D/sweep.json" --hit-dispositions "$D/hits.json" \
+       --web-receipts "$D/web_receipts.json"
    ```
    It creates `*_bodies.jsonl` with the text SHA256 and run identity and sets `bodies_ref`
    in `retrieval_log.json` to reference it. It also populates `full_chunk_reads`, `probes`,
    `web_verification`, and `provenance`. Keep the ledger and the referenced text together.
+   `--chunks` preserves existing answer seals. Only `--seal-answer` in Stage 9 records the final
+   answer hash and seal time.
 
 **Check (§0.6 gate).** Inspect `retrieval_log.json` directly for (1) actual hits with a collection
 and chunkId, (2) scored semantic search results, and (3) no DOCX, zipfile, or grep traces. Use
@@ -220,9 +228,11 @@ Write the ledgers before the body. The body is derived from the ledgers (§0.11)
    - `적재` (“loaded”): the span occurs verbatim in that chunk.
    - `정황` (“contextual”): the text is relevant but belongs to a different IE or section.
      Do not label it `적재`.
-   - `미적재` (“not loaded”): evidence outside the corpus. Before assigning this label, run
-     `corpus_membership.py <spec…>` and record the scope and result in
-     `corpus_membership_receipts`. Absence from one partition is insufficient.
+   - `미적재` (“not loaded”) covers evidence outside the corpus. Before assigning this label,
+     run `corpus_membership.py` for all relevant specifications with `--out "$D/membership.json"`.
+     Record the scope and verdicts with
+     `"$PY" -B "$W" --log "$C/retrieval_log.json" --corpus-membership-receipts "$D/membership.json"`.
+     Distinguish a single partition returning zero hits from the full lookup.
    - `external-normative`: original text of an external standard with an official identifier.
      Record the exact location and the text (§0.4 7d). For a versioned external standard, give
      its edition (MM/YYYY) when citing a clause (§0.8a-vi).
@@ -309,8 +319,7 @@ If you cannot arrange independent reviewers, record that review is pending.
 
 1. Once the body is final, record its path and SHA256 in the ledger (Rule 35 (d)).
    ```
-   "$PY" -B scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py \
-       --log <케이스>/retrieval_log.json --seal-answer
+   "$PY" -B "$W" --log "$C/retrieval_log.json" --seal-answer
    ```
 2. For a new case adopting a maintenance or condition-diagnosis candidate, add
    `--evidence-workflow <새 workflow 폴더>`, using the new workflow directory. The final body
@@ -377,12 +386,13 @@ Follow system_prompt §0.11 and Rule 35. Feedback is input to a new search, not 
 3. **Create a new probe for each feedback item.** Look up the clauses, premises, and exceptions
    in the corpus again. Retrieve originals from the web when the corpus cannot provide them.
    Feedback you cannot substantiate is not yet evidence.
-4. Resume at Stage 3. Write the evidence ledger, regenerate the answer, audit it, obtain
-   independent review, and record the final path and hash.
-5. Add a regeneration record to `regenerations` in `retrieval_log.json` with the reason and
-   names of probes run again. A change without a record is treated as a manual patch
-   (Rule 35 (c)). If the log is an older format without body text, the recording tool refuses
-   to overwrite it unless you add `--regenerate`.
+4. Resume at Stage 3 to record fresh retrievals and regenerate the answer. Add `--regenerate`
+   to `--chunks` only when intentionally rewriting an older log without body text.
+5. Before Stage 7, create a record in `$D/regen.json` with `reason`, `reprobed` (list of probe
+   `name` values run again), and `answer_sha256_after` (first field of
+   `sha256sum "$C/01_spectra_answer.md"`). Append it with
+   `"$PY" -B "$W" --log "$C/retrieval_log.json" --regenerations "$D/regen.json"`.
+   Complete the audit, independent review, seal, and repeat audit in Stages 7–9 (Rule 35).
 
 ## Supporting tools
 

@@ -741,7 +741,7 @@ class InstallEntryTests(unittest.TestCase):
         self.assertEqual(env_file.stat().st_mode & 0o777, 0o600)
         before = env_file.read_bytes()
         password = before.decode().split('=', 1)[1].strip()
-        self.assertTrue(password)
+        self.assertTrue(len(password) == 48 and all(c in "0123456789abcdef" for c in password))
         self.assertNotIn(password, result.stdout + result.stderr)
 
         env_file.chmod(0o644)

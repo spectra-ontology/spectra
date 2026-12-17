@@ -115,8 +115,12 @@ class DownloadTests(unittest.TestCase):
         self.inventory(rows)
         return rows
 
+    @patch.dict('os.environ', SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
     def test_verified_file_reuses_without_network_and_detects_mutation(self):
-        record = self.download()
+        with patch.object(self, 'getter', wraps=self.getter) as get:
+            record = self.download()
+        self.assertEqual(get.call_args.kwargs['headers'],
+                         {'User-Agent': 'SPECTRA/1.0 (approved)', 'Accept-Encoding': 'identity'})
         self.assertEqual(record["validation"], "zip-crc")
         self.assertEqual(record, self.download(record, lambda *a, **kw: self.fail("network reused")))
         (self.root / self.job["path"]).write_bytes(b"changed")

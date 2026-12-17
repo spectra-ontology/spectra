@@ -5,7 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1 PIP_DISABLE_PIP_VER
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-venv python3-pip python3-dev build-essential \
     ca-certificates curl aria2 git unzip p7zip-full unrar-free libarchive13 libmagic1 \
-    libxml2-dev libxslt1-dev zlib1g-dev libreoffice-writer libreoffice-calc \
+    libxml2-dev libxslt1-dev zlib1g-dev libreoffice-writer libreoffice-calc python3-uno \
     fonts-noto-cjk fonts-liberation pandoc pkg-config ripgrep jq procps iproute2 netcat-openbsd \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=docker_cli /usr/local/bin/docker /usr/local/bin/docker

@@ -99,6 +99,7 @@ class EmailSmokeTests(unittest.TestCase):
                 self.assertIs(sys.modules['common'], package)
             self.assertEqual(sys.path, original_path)
 
+    @patch.dict('os.environ', SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
     def test_transfer_checks_observed_bytes_without_trusting_content_length(self):
         class Response:
             status_code, headers, encoding = 200, {}, 'utf-8'
@@ -112,6 +113,7 @@ class EmailSmokeTests(unittest.TestCase):
         get = unittest.mock.Mock(return_value=Response())
         with self.assertRaisesRegex(smoke.Refused, 'observed byte budget'):
             smoke.bounded_fetch(profile()['email']['messages'][0]['detail_url'], get=get)
+        self.assertEqual(get.call_args.kwargs['headers'], {'User-Agent': 'SPECTRA/1.0 (approved)'})
         self.assertIs(get.call_args.kwargs['allow_redirects'], False)
         self.assertIsNot(get.call_args.kwargs.get('verify'), False)
 

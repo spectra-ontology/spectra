@@ -2083,6 +2083,7 @@ class ArchiveAuditBoundaryTests(unittest.TestCase):
                 patch.object(sys, 'argv', ['audit', '--wg', 'RAN1', '--sleep', '0', *extra]), contextlib.redirect_stdout(io.StringIO()):
             return self.module.main()
 
+    @patch.dict('os.environ', SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
     def test_remote_scope_matches_collector_and_closes_response(self):
         self.response.text += ''.join('<a href="' + href + '">unrelated</a>' for href in (
             '?A1=ind2601B&L=3GPP_TSG_RAN_WG2', 'https://other.invalid/scripts/wa.exe?A1=ind2601C',
@@ -2092,6 +2093,7 @@ class ArchiveAuditBoundaryTests(unittest.TestCase):
         self.assertEqual(result['etsi_nr'], 1)
         self.response.close.assert_called_once()
         self.assertIs(self.session.get.call_args.kwargs['allow_redirects'], False)
+        self.assertEqual(self.session.get.call_args.kwargs['headers'], {'User-Agent': 'SPECTRA/1.0 (approved)'})
 
     def test_local_damage_and_missing_population_fail_without_mutation(self):
         valid = json.dumps(self.record) + '\n'

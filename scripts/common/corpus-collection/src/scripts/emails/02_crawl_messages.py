@@ -25,17 +25,13 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 # common.py 사용
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from common import WG_LIST_NAMES, data_raw_path, log_path, load_archive_records, write_atomic
+from common import source_headers, WG_LIST_NAMES, data_raw_path, log_path, load_archive_records, write_atomic
 
 _PROJECT = next(p for p in Path(__file__).resolve().parents
                 if (p / "scripts/common/common/email_message_index.py").is_file())
 sys.path.insert(0, str(_PROJECT / "scripts/common/common"))
 from email_message_index import (NR_START_ARCHIVES, archive_code_to_sortkey, parse_message_index,
                                  index_identities, archive_receipt)  # noqa: E402
-
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-}
 
 # Rate limiting: 전체 요청 간격 제어
 _rate_lock = threading.Lock()
@@ -50,6 +46,7 @@ def fetch_with_rate_limit(url, max_retries=3):
     상한이 없으면 429 가 계속될 때 재귀 한도까지 대기가 쌓인다.
     """
     global _last_request_time
+    headers = source_headers()
     for attempt in range(max_retries):
         with _rate_lock:
             elapsed = time.time() - _last_request_time
@@ -58,7 +55,7 @@ def fetch_with_rate_limit(url, max_retries=3):
             _last_request_time = time.time()
 
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=30)
+            resp = requests.get(url, headers=headers, timeout=30)
             resp.raise_for_status()
             return resp.text
         except requests.HTTPError as e:

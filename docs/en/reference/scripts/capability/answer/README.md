@@ -43,7 +43,7 @@ The table describes the implemented search, format checks, and prompt generation
 | `evaluate_evolution.py` | Pairs previous and current answers by unique question key in valid directories to compare string metrics and registered patterns. Reports the regression check as unrun if answers or patterns are missing. Assess quality separately. Start the first cycle with an empty previous directory and put the report outside the answer directories |
 | `test_retrieve.py` and `test_audit_gates.py` | Retrieval integration tests and audit check tests |
 | `test_corpus_membership.py` | Offline regression tests for membership and withholding receipts on errors, using synthetic collection responses and temporary directories |
-| `test_board_write_retrieval_log.py` | Offline checks for search parameter recording, restoration of referenced run records, input protection, and atomic updates |
+| `test_board_write_retrieval_log.py` | Offline checks for search parameters, audit inputs, explicit answer sealing, restoration of referenced records, input protection, and atomic updates |
 | `test_board_fetch_chunks.py` and `test_board_workspace.py` | Synthetic tests for TR identity and full-body retrieval, per-build environments and collection routing, distinct declarations and observations, response limits, and timeout cleanup |
 | `test_evaluate_evolution.py` | Offline tests with synthetic answers and patterns for comparison scope, preservation of inputs, and rejection of empty patterns, ambiguous question keys, and invalid folders |
 | `test_deliberation_context.py` | Offline tests with synthetic dependencies for the normal driver path, preservation of direct email blocks, pagination, body and identity checks, rejection of conflicting duplicates, and isolation of channel errors |
@@ -67,6 +67,44 @@ python3 scripts/capability/answer/answer_pipeline/test_corpus_membership.py
 python3 scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py
 python3 scripts/capability/answer/answer_pipeline/test_evaluate_evolution.py
 python3 scripts/capability/answer/answer_pipeline/test_deliberation_context.py
+```
+
+<a id="retrieval-records"></a>
+### Record retrieval evidence and seal the answer
+
+Use the installed interpreter `PY` from your task pack. Set `C` to the case directory and `D` to the
+working directory for this search. Include only options for evidence you collected. Add `--dry-run`
+to validate inputs before writing.
+
+```bash
+C=docs/capability/answer/cases/local_question
+D=logs/capability/answer/local_question
+W=scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py
+"$PY" -B "$W" --log "$C/retrieval_log.json" --chunks "$D/chunks.json" \
+  --probes "$D/probes.json" --probe-results "$D/probe_results.json" \
+  --toc-sweep "$D/sweep.json" --hit-dispositions "$D/hits.json" \
+  --web-receipts "$D/web_receipts.json"
+```
+
+`--chunks` stores source text and its hash, preserving any previous answer seal. Use these four
+options with `--chunks` or separately with `--log` on an existing log. Regeneration records accumulate.
+For other entries, supply the complete set for each key you want to replace. Other keys stay intact.
+
+| Option | JSON input |
+|---|---|
+| `--toc-sweep` | Per specification, supply `spec`, `sections_enumerated` (count or list of sections), and `candidates_read` (list of candidate sections read in full) |
+| `--hit-dispositions` | List of records with `chunkId`, `reason`, and `read_chars`. Include the number of characters read for rank-1 dispositions. Use 0 for a failed fetch |
+| `--corpus-membership-receipts` | The file from `corpus_membership.py --out` with the lookup scope and verdict for each specification |
+| `--regenerations` | After regeneration, supply a record with `reason`, `reprobed` (list of logged probe `name` values run again), and `answer_sha256_after` (SHA-256 of the new answer bytes) |
+
+For a regenerated answer, use the first field from `sha256sum "$C/01_spectra_answer.md"` in the new record.
+Append it with `"$PY" -B "$W" --log "$C/retrieval_log.json" --regenerations "$D/regen.json"`.
+After [audit](../../../../capability/answer/flywheel/process/audit-tools.md#answer-audit-checks) and independent review,
+seal the final answer separately. Only this command writes `provenance.answer_sha256` and the seal time.
+Run the audit again to check the recorded hash.
+
+```bash
+"$PY" -B "$W" --log "$C/retrieval_log.json" --seal-answer
 ```
 
 ## File names

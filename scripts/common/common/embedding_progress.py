@@ -132,10 +132,12 @@ class EmbeddingProgress:
                 self.failed_chunks += len(texts)
                 raise
             finally:
-                self.embedding_seconds += self.clock() - started
+                elapsed = self.clock() - started
+                self.embedding_seconds += elapsed
+                self.embedding_with_rest_seconds += elapsed * (1 + rest_ratio)
                 self.active_chunks = 0
                 self._set_phase("failed" if self.failed_chunks else
-                                "resting" if around is not None else "encoded")
+                                "resting" if around is not None and rest_ratio > 0 else "encoded")
 
         initial_time = self.initialization_seconds or 0.0
         embedding_time = self.embedding_seconds
@@ -149,9 +151,11 @@ class EmbeddingProgress:
         finally:
             embedding_time = self.embedding_seconds - embedding_time
             initialization_time = (self.initialization_seconds or 0.0) - initial_time
-            self.rest_seconds += max(0.0, self.clock() - started - initialization_time - embedding_time)
-            self.embedding_with_rest_seconds += embedding_time * (1 + rest_ratio)
-            self._set_phase("failed" if self.embedding_cycle_failed or self.failed_chunks else "encoded")
+            if around is not None and rest_ratio > 0:
+                self.rest_seconds += max(0.0, self.clock() - started - initialization_time - embedding_time)
+            final_phase = "failed" if self.embedding_cycle_failed or self.failed_chunks else "encoded"
+            if self.phase != final_phase:
+                self._set_phase(final_phase)
 
     def upload(self, points, call):
         """Count uploaded points only after the original upload returns."""

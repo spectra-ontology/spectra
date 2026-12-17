@@ -39,14 +39,10 @@ from datetime import datetime
 
 BASE = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'meetings'))
-from ran_common import write_text_atomic
+from ran_common import source_headers, write_text_atomic
 
 
 BASE_URL = "https://portal.3gpp.org/ChangeRequests.aspx"
-
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-}
 
 MASTER_LIST = BASE / "data/data_raw/specs/spec_master_list.csv"
 OUTPUT_PATH = BASE / "data/data_raw/change-requests/portal_data_all_ran.json"
@@ -353,7 +349,7 @@ def main():
     print("=" * 70)
 
     session = requests.Session()
-    session.headers.update(HEADERS)
+    session.headers.update(source_headers())
 
     # 기존 truth 로드 (gap-merge·안전장치에 사용)
     old_data = {}

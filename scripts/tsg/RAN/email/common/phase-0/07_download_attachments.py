@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 
 
 import sys
-from common import WG_LIST_NAMES, HEADERS, WORKSPACE_ROOT, parse_archive_code, positive_int, source_path, log_path
+from common import WG_LIST_NAMES, source_headers, WORKSPACE_ROOT, parse_archive_code, positive_int, source_path, log_path
 # `source` 슬롯은 내용이 같은 파일들이 inode 를 나눠 쓴다. 기존 경로를 쓰기로 열면
 # 손대지 않은 형제 이름의 내용까지 함께 바뀌므로, 쓰기 전에 공유를 끊는다.
 sys.path.insert(0, str(WORKSPACE_ROOT / "scripts" / "common" / "data-integrity"))
@@ -70,10 +70,11 @@ def download_one(url, out_path, max_retries=3):
     except ValueError:
         return None
     _acquire_token()
+    headers = source_headers()
     for attempt in range(max_retries):
         resp = None
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=60, allow_redirects=False)
+            resp = requests.get(url, headers=headers, timeout=60, allow_redirects=False)
             if 300 <= resp.status_code < 400:
                 return None
             if resp.status_code == 429:

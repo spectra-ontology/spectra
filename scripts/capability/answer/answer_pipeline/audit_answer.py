@@ -67,6 +67,7 @@ sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents
                            if (p / ".git").exists()) / "scripts" / "common" / "common"))
 import axis  # noqa: E402
 from capability_members import defines_member  # noqa: E402
+from script_markup import ScriptMarkup  # noqa: E402
 
 PROJECT_ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".git").exists())
 
@@ -324,7 +325,7 @@ def _web_quote_receipt_matches(span, context, retrieval_log):
             continue
         for key in _RECEIPT_BODY_KEYS:
             body = record.get(key)
-            if not isinstance(body, str) or not _span_in_body(span, body):
+            if not isinstance(body, str) or not _quote_in_body(span, body):
                 continue
             digest = record.get(key + "_sha256")
             if digest is not None and digest != hashlib.sha256(body.encode()).hexdigest():
@@ -1007,6 +1008,14 @@ def _slice_heading_block(text: str, markers) -> str:
     return "\n".join(out)
 
 
+# 한글 조사는 숫자와 같은 Unicode 단어에 속해 \b만으로는 경계가 잡히지 않는다.
+# 조사와 보조사의 결합을 허용하되 시간·수량 단위는 규격 표지로 세지 않는다.
+_SPEC_PARTICLE = (r"(?:[이가을를의은는도만과와]|에[서선]?|(?:으)?로(?:부터)?|부터|까지|보다|처럼"
+                  r"|(?:이)?라고|이다|이고|이며|입니다)만?[은는도의를]?")
+_SPEC_NUMBER = rf"\d{{2}}\.\d{{3}}(?:-\d{{1,2}}){{0,2}}(?!-\d)(?=\b|{_SPEC_PARTICLE}\b)"
+_SPEC_NUM_RE = re.compile(rf"\b(?:T[SR]\s?)?({_SPEC_NUMBER})", re.I)
+
+
 def check_audit_trail_quant_grounding(text: str) -> dict:
     """FR-031 — 구현·계산 반례 블록의 근거 표지와 구체 입력 표기를 검사한다.
 
@@ -1029,9 +1038,8 @@ def check_audit_trail_quant_grounding(text: str) -> dict:
     block = _slice_heading_block(text, _CE_MARKERS)
     # 반례의 규격·위치·원문 표지를 찾는다. 표지의 존재만으로 근거의 독립성을 확정하지 않는다.
 
-    grounded = re.search(
-        r"\b\d{2}\.\d{3}\b"                                  # spec number  38.212
-        r"|§\s*\d"                                           # section symbol + digit
+    grounded = _SPEC_NUM_RE.search(block) or re.search(
+        r"§\s*\d"                                           # section symbol + digit
         r"|verbatim|chunkid"                                 # explicit grounding tokens
         r"|(?:table|figure|annex|표|그림)s?\s*[-–]?\s*\d"     # table/figure/annex anchor
         r"|\b\d+\.\d+\.\d+(?:\.\d+)*-\d+\b",                 # 3GPP composite clause/table id
@@ -2588,9 +2596,12 @@ _DASH_MAP = {ord(c): "-" for c in "‐‑‒–—―−⁃"}
 # transport (a quoted spec table row inside a ledger table must write `\|`), so it
 # is dropped; a backslash before a letter/digit is content and survives.
 _MD_ESCAPE_RE = re.compile(r'\\([!-/:-@\[-`{-~])')
-# Elision markers in a quotation — one spelling, used by BOTH the primary-answer span
-# harvester and the ledger span matcher so the two sides cannot drift apart.
-_ELISION_RE = re.compile(r'\s*(?:…|\.\.\.+)\s*')
+_NON_ASCII = re.compile(r"[^\x00-\x7f]")
+# Only bracketed omissions are editorial in a reader-facing quotation. Older
+# ledger rows also use bare ellipses, which can be literal in source text.
+_OMISSION = r"\[(?:…|\.{3})\]"
+_QUOTE_ELISION_RE = re.compile(rf"\s*{_OMISSION}\s*")
+_ELISION_RE = re.compile(rf"\s*(?:{_OMISSION}|…|\.\.\.+)\s*")
 
 
 # ---------------------------------------------------------------------------
@@ -2651,7 +2662,41 @@ def _strip_span_markup(s: str) -> str:
         lambda m: m[2] if m[1] else _strip_span_markup(m[4]), s)
 
 
-def _canon_span(s: str) -> str:
+def _script_role(match) -> str:
+    """Mark Unicode script roles before NFKC maps superscript and subscript alike."""
+    char = match[0]
+    role = unicodedata.decomposition(char).partition(" ")[0]
+    if role == "<super>":
+        return f"<sup>{char}</sup>"
+    if role == "<sub>":
+        return f"<sub>{char}</sub>"
+    return char
+
+
+def _flatten_subscripts(s: str) -> tuple:
+    """Return plain indices and the offsets where an excerpt would split an index."""
+    if "<sub>" not in s:
+        return s, set()
+    try:
+        ScriptMarkup(s)
+    except ValueError:
+        return s, set()  # Malformed markers remain literal.
+    blocked = set()
+    starts = []
+    offset = 0
+    for marker in re.finditer(r"</?sub>", s):
+        position = marker.start() - offset
+        if marker[0] == "<sub>":
+            starts.append(position)
+        else:
+            start = starts.pop()
+            if not starts:
+                blocked.update(range(start, position))
+        offset += len(marker[0])
+    return s.replace("<sub>", "").replace("</sub>", ""), blocked
+
+
+def _canon_span(s: str, *, keep_subscripts=False) -> str:
     """Normalize Unicode, presentation markup, escapes, whitespace and case.
 
     Strip paired presentation markers before resolving Markdown punctuation
@@ -2659,7 +2704,11 @@ def _canon_span(s: str) -> str:
     before letters or digits also remain content. The same normalization is
     applied to both the quoted span and the source body.
     """
-    s = unicodedata.normalize("NFKC", s or "")
+    s = _NON_ASCII.sub(_script_role, s or "")
+    s = s.replace("</sup><sup>", "")
+    if not keep_subscripts:
+        s, _ = _flatten_subscripts(s)
+    s = unicodedata.normalize("NFKC", s)
     s = s.translate(_QUOTE_MAP).translate(_DASH_MAP)
     s = _strip_span_markup(s)
     s = _MD_ESCAPE_RE.sub(r"\1", s)
@@ -2670,15 +2719,28 @@ def _depunct_ws(s: str) -> str:
     """구두점에 인접한 공백을 제거하고 단어 문자 사이의 공백은 유지한다.
 
     인용 span과 본문에 대칭으로 적용하는 문자열 정규화다."""
-    return re.sub(r"\s*([^\w\s])\s*", r"\1", s)
+    return re.sub(r"</?sub>|\s*(?!</?sub>)([^\w\s])\s*", lambda m: m[1] or m[0], s)
 
 
-def _ordered_contains(parts: list, body: str) -> bool:
+def _ordered_contains(parts: list, body: str, *, whole_terms=False) -> bool:
     """각 part가 이전 part의 끝 이후에 순서대로 나타나는지 반환한다."""
+    body, blocked = _flatten_subscripts(body)
     i = 0
     for p in parts:
         if not p:
             return False
+        if whole_terms:
+            # Check boundaries even when punctuation separates parts of one index.
+            left = r"(?<!\w)" if p[0].isalnum() else ""
+            right = r"(?!\w)" if p[-1].isalnum() else ""
+            pattern = re.compile(left + re.escape(p) + right)
+            match = pattern.search(body, i)
+            while match and (match.start() in blocked or match.end() in blocked):
+                match = pattern.search(body, match.start() + 1)
+            if not match:
+                return False
+            i = match.end()
+            continue
         j = body.find(p, i)
         if j < 0:
             return False
@@ -2686,36 +2748,44 @@ def _ordered_contains(parts: list, body: str) -> bool:
     return True
 
 
-def _span_in_body(span: str, body: str, asn1: bool = False) -> bool:
+def _span_in_body(span: str, body: str, asn1: bool = False, *, elision=_ELISION_RE) -> bool:
     """span과 body를 정규화한 뒤 부분문자열 또는 순서 일치를 검사한다.
 
     Unicode·표기·공백 정규화, 구두점 주변 공백 제거를 차례로 적용한다.
     asn1=True이면 모든 공백을 제거한 형태도 검사한다. 생략 표지가 있으면
     각 부분을 같은 body 안에서 순서대로 찾는다. 의미상의 동등성은 판정하지 않는다."""
-    cs, cb = _canon_span(span), _canon_span(body)
+    tagged = _canon_span(span, keep_subscripts=True)
+    cb = _canon_span(body, keep_subscripts=True)
+    cs, _ = _flatten_subscripts(tagged)
     if not cs:
         return False
-    if cs in cb:
-        return True
-    if _depunct_ws(cs) in _depunct_ws(cb):
-        return True
-    if asn1:
-        sq_s = re.sub(r"\s+", "", cs)
-        sq_b = re.sub(r"\s+", "", cb)
-        if sq_s and sq_s in sq_b:
+    whole = "<sub>" in tagged or "<sub>" in cb
+
+    def matches(parts):
+        if _ordered_contains(parts, cb, whole_terms=whole):
             return True
-    parts = [_canon_span(p) for p in _ELISION_RE.split(span or "")]
-    parts = [p for p in parts if p]
-    if len(parts) > 1 and sum(len(p) for p in parts) >= _VERIFIABLE_SPAN_FLOOR:
-        if _ordered_contains(parts, cb):
-            return True
-        if _ordered_contains([_depunct_ws(p) for p in parts], _depunct_ws(cb)):
+        if _ordered_contains([_depunct_ws(p) for p in parts], _depunct_ws(cb), whole_terms=whole):
             return True
         if asn1:
             sq_parts = [re.sub(r"\s+", "", p) for p in parts]
-            if _ordered_contains(sq_parts, re.sub(r"\s+", "", cb)):
-                return True
-    return False
+            return _ordered_contains(sq_parts, re.sub(r"\s+", "", cb), whole_terms=whole)
+        return False
+
+    if matches([cs]):
+        return True
+    runs = elision.split(span)
+    if len(runs) == 1:
+        return False
+    parts = [_canon_span(p) for p in runs]
+    parts = [p for p in parts if p]
+    if len(parts) < 2 and not _QUOTE_ELISION_RE.search(span):
+        return False
+    return sum(map(len, parts)) >= _VERIFIABLE_SPAN_FLOOR and matches(parts)
+
+
+def _quote_in_body(span: str, body: str, asn1: bool = False) -> bool:
+    """답변의 …와 ...은 원문 문자로, […]와 [...]은 생략 표지로 대조한다."""
+    return _span_in_body(span, body, asn1, elision=_QUOTE_ELISION_RE)
 
 
 def _chunk_collection_map(retrieval_log) -> dict:
@@ -3024,7 +3094,6 @@ def check_claim_grounding(text: str, retrieval_log: dict | None = None) -> dict:
 # 문서 부재와 하위 요소 부재를 구분한다. ID 없는 구조 행에는 별도 OUT 조건을 적용한다.
 
 # =============================================================================
-_SPEC_NUM_RE = re.compile(r"\b\d{2}\.\d{3}(?:-\d{1,2}(?:-\d{1,2})?)?\b")
 _ABSENCE_STATUS_TOKENS = ("미적재", "근거 부재", "out-of-corpus", "out of corpus", "not loaded")
 _STRUCTURAL_OUT_TOKENS = ("비-3gpp", "non-3gpp", "수집 체계 밖", "구조적", "structural")
 # 문서 단위와 하위 요소 단위의 부재 검사를 분기한다.
@@ -3612,7 +3681,7 @@ _REVIEW_DISPOSITION_RE = re.compile(
 
 _REVIEW_REOPENED_RECEIPT_RE = re.compile(
     r"(chunk[_\s]?id|chunkId|\bweb:|\bdecode:|"
-    r"\b\d{2}\.\d{3}(?:-\d+)?\b|"
+    rf"\b(?:T[SR]\s?)?{_SPEC_NUMBER}|"
     r"§\s*\d+(?:\.\d+)+|"
     r"\bTable\s|\b표\s*\d|\bAnnex\b|\bClause\s*\d+\.\d|"
     r"\bprobe\s*[A-Za-z]?\d)",
@@ -3711,8 +3780,7 @@ _ABSENCE_ANCHOR_RE = re.compile(
 # adjudication of the entity it names — never by a document-wide marker string.
 _ABSENCE_ENTITY_RE = re.compile(
     r"\b[RS][1-5]-\d{5,}\b"                              # Tdoc ID
-    r"|\b(?:TS|TR)\s?\d{2}\.\d{3}(?:-\d+)?\b"           # spec number (+part suffix)
-    r"|\b\d{2}\.\d{3}(?:-\d+)?\b"
+    rf"|\b(?:(?:TS|TR)\s?)?{_SPEC_NUMBER}"
     r"|\b[A-Za-z][\w]*(?:-[\w]+)*-r\d{2}\b")            # release-tagged ASN.1/RRC field
 _PROBE_ROW_KEYS = ("present_in", "absent_from")
 # entity_id 는 probe_entity_partitions.py --json 이 개체를 적는 필드다.
@@ -4150,6 +4218,7 @@ def check_rule_30_clause_absence_toc_sweep(text: str, retrieval_log: dict | None
 _DOC_CHUNK_SUFFIX_RE = re.compile(r"[-#][0-9]+$")
 _DISPOSITION_REASON_FIELDS = ("reason", "note", "disposition", "outcome", "resolution", "why")
 # 역할 필드 패턴
+_PROBE_BUCKET_RE = re.compile(r"(?:^|_)probes?$", re.I)
 _BODY_FIELD_RE = re.compile(r"(text|body|content|verbatim|quote|excerpt|passage)", re.I)
 _TRUNCATED_FIELD_RE = re.compile(r"(head|snippet|preview|trunc|abbrev|summar)", re.I)
 _READ_COUNT_RE = re.compile(r"(?:^|_)(?:n_)?(len|length|chars|size)(?:_|$)", re.I)
@@ -4306,12 +4375,13 @@ def _collect_fetched_chunk_ids(retrieval_log: dict) -> tuple:
         for k, v in node.items():
             if isinstance(v, (dict, list)):
                 _walk(v, in_bucket or bool(_FETCH_BUCKET_RE.search(k)
+                                           and not _PROBE_BUCKET_RE.search(k)
                                            and not _NEGATIVE_BUCKET_RE.search(k)))
 
     for key, val in retrieval_log.items():
         if _NEGATIVE_BUCKET_RE.search(key):
             continue
-        _walk(val, bool(_FETCH_BUCKET_RE.search(key)))
+        _walk(val, bool(_FETCH_BUCKET_RE.search(key) and not _PROBE_BUCKET_RE.search(key)))
     return fetched, decls, unreadable
 
 
@@ -4404,42 +4474,76 @@ def _node_hit_ids(node: dict) -> list:
     return ids
 
 
-def _collect_probe_hit_lists(retrieval_log: dict) -> tuple:
-    """log 전체에서 '되돌아온 hit 의 랭크 리스트' 를 `(label, ids)` 로 수집.
+_HIT_LIST_KEY_RE = re.compile(r"hit|result|match", re.I)
+_NON_PROBE_BUCKETS = {
+    "provenance", "regenerations", "independent_reviews", "hit_dispositions",
+    "full_chunk_reads", "human_full_body_consumption", "targeted_fetch",
+    "web_verification", "corpus_membership_receipts", "absence_falsification_scans",
+    "toc_sweep", "grounding", "grounded_chunks", "metadata",
+}
 
-    반환 `(hit_lists, n_probe_records)`. probe 목록이 어느 최상위 키에 있든
-    (`discovery_probes`/`probes`/`*_probe*`/ad-hoc) 훑는다 — 특정 키 이름을 요구하면
-    같은 내용을 다른 키에 적은 log 가 통째로 검사 밖으로 빠진다.
-    grounding·처분 기록 하위는 제외한다(그쪽은 hit 이 아니라 hit 의 *처분* 이다).
+
+def _probe_records_and_hits(retrieval_log: dict) -> tuple:
+    """Rules 3·8·33이 공유하는 검색 행과 순위별 hit ID 목록을 반환한다.
+
+    probes·discovery_probes 등에는 검색 한 건당 한 행이 있다. 다른 키로
+    기록한 검색은 라벨과 결과 필드로 찾는다. 중첩 hit·필터의 라벨은 별도
+    검색으로 세지 않는다. 라벨이 없는 hit 목록도 Rule 33의 대조 대상이다.
     """
-    hit_lists, n_probe_records = [], 0
+    records, hit_lists = [], []
 
-    def _walk(node, label=None):
-        nonlocal n_probe_records
+    def evidence_bucket(key):
+        key = key.lower()
+        return (key in _NON_PROBE_BUCKETS or "not_fetched" in key
+                or (key.startswith("grounding_chunks") and not _PROBE_BUCKET_RE.search(key)))
+
+    def result_field(name, value):
+        if not _HIT_LIST_KEY_RE.search(name) or not isinstance(value, (dict, list)):
+            return False
+        # A batch can label a list of searches. Count its searches, not the wrapper.
+        rows = value if isinstance(value, list) else [value]
+        return not any(isinstance(row, dict) and not any(row.get(f) for f in _HIT_ID_FIELDS)
+                       and any(row.get(f) for f in _PROBE_LABEL_FIELDS)
+                       and any(_COUNT_FIELD_RE.search(k) or _HIT_LIST_KEY_RE.search(k)
+                               or k in _TOP_ID_FIELDS for k in row)
+                       for row in rows)
+
+    def walk(node, key, label=None, in_probe=False):
         if isinstance(node, list):
-            for e in node:
-                _walk(e, label)
+            for item in node:
+                walk(item, key, label, in_probe)
             return
         if not isinstance(node, dict):
             return
-        own = next((str(node[f]).strip() for f in _PROBE_LABEL_FIELDS
-                    if isinstance(node.get(f), str) and node[f].strip()), None)
-        if own:
-            n_probe_records += 1
-        here = own or label
-        ids = _node_hit_ids(node)
+        fields = {k: v for k, v in node.items() if not evidence_bucket(k)}
+        own = next((fields[f].strip() for f in _PROBE_LABEL_FIELDS
+                    if isinstance(fields.get(f), str) and fields[f].strip()), None)
+        here = label or own or key
+        ids = _node_hit_ids(fields)
         if ids:
-            hit_lists.append((here or "?", ids))
-        for k, v in node.items():
-            if isinstance(v, (dict, list)):
-                _walk(v, here or k)
+            hit_lists.append((here, ids))
+        if not in_probe:
+            outcome = ids or any(
+                k in ("hit_count", "n_hits") or result_field(k, v)
+                or (_COUNT_FIELD_RE.search(k) and any(fields.get(f) for f in ("query", "keyword", "probe")))
+                for k, v in fields.items())
+            if (_PROBE_BUCKET_RE.search(key) and (own or outcome)) or (own and outcome):
+                records.append((here, fields))
+                in_probe = True
+        for child_key, child in fields.items():
+            if isinstance(child, (dict, list)):
+                walk(child, child_key, here if in_probe else None, in_probe)
 
-    for key, val in retrieval_log.items():
-        norm = key.lower()
-        if norm.startswith("grounding_chunks") or "not_fetched" in norm or norm == "hit_dispositions":
-            continue
-        _walk(val, key)
-    return hit_lists, n_probe_records
+    for key, node in retrieval_log.items():
+        if not evidence_bucket(key):
+            walk(node, key)
+    return records, hit_lists
+
+
+def _collect_probe_hit_lists(retrieval_log: dict) -> tuple:
+    """검색별 (라벨, hit ID 목록)과 전체 검색 기록 수를 반환한다."""
+    records, hit_lists = _probe_records_and_hits(retrieval_log)
+    return hit_lists, len(records)
 
 
 def check_rule_33_hit_disposition(text: str, retrieval_log: dict | None = None) -> dict:
@@ -4563,49 +4667,18 @@ _GAP_DISCLOSURE_RE = re.compile(
     r"|0\s*-?\s*hit|no\s+hits?|not\s+retrieved|not\s+found",
     re.IGNORECASE)
 
-# hit 목록 필드 이름 패턴
-
-_HIT_LIST_KEY_RE = re.compile(r"hit|result|match", re.I)
-
-
 def _zero_hit_probe_labels(retrieval_log: dict) -> tuple:
-    """0-hit 조건을 충족한 probe 라벨과 전체 라벨 기록 수를 반환한다.
-
-    라벨 필드가 있는 노드에서 정수 count 필드의 최댓값이 0이거나 hit/result/match
-    이름의 빈 목록이 있으면 포함한다. grounding_chunks*, *not_fetched*,
-    hit_dispositions 최상위 버킷은 제외한다. 양수 hit 기록과 상호 배타적인 분류는 아니다."""
-    labels, n_probe_records = [], 0
-
-    def _walk(node, label=None):
-        nonlocal n_probe_records
-        if isinstance(node, list):
-            for e in node:
-                _walk(e, label)
-            return
-        if not isinstance(node, dict):
-            return
-        own = next((str(node[f]).strip() for f in _PROBE_LABEL_FIELDS
-                    if isinstance(node.get(f), str) and node[f].strip()), None)
-        here = own or label
-        if own:
-            n_probe_records += 1
-            counts = [v for k, v in node.items()
-                      if _COUNT_FIELD_RE.search(k)
-                      and isinstance(v, int) and not isinstance(v, bool)]
-            emptied = any(isinstance(v, list) and not v and _HIT_LIST_KEY_RE.search(k)
-                          for k, v in node.items())
-            if (counts and max(counts) == 0) or emptied:
-                labels.append(here or "?")
-        for k, v in node.items():
-            if isinstance(v, (dict, list)):
-                _walk(v, here or k)
-
-    for key, val in retrieval_log.items():
-        norm = key.lower()
-        if norm.startswith("grounding_chunks") or "not_fetched" in norm or norm == "hit_dispositions":
-            continue
-        _walk(val, key)
-    return labels, n_probe_records
+    """정수 count 최댓값이 0이거나 hit/result/match 목록이 빈 검색과 전체 수를 반환한다."""
+    records, _ = _probe_records_and_hits(retrieval_log)
+    labels = []
+    for label, node in records:
+        counts = [v for k, v in node.items() if _COUNT_FIELD_RE.search(k)
+                  and isinstance(v, int) and not isinstance(v, bool)]
+        emptied = any(isinstance(v, list) and not v and _HIT_LIST_KEY_RE.search(k)
+                      for k, v in node.items())
+        if (counts and max(counts) == 0) or emptied:
+            labels.append(label)
+    return labels, len(records)
 
 
 def check_rule_3_zero_hit_gap_disclosure(text: str, retrieval_log: dict | None = None) -> dict:
@@ -4645,45 +4718,21 @@ _CAMEL_HUMP_RE = re.compile(r"[a-z0-9]-?[A-Z]")
 def _capability_spec_probe_hits(retrieval_log: dict, cap_spec: str) -> tuple:
     """cap_spec 대상 검색의 (라벨, 결과 수) 목록과 전체 검색 기록 수를 반환한다.
 
-    라벨 필드가 있는 노드 중 filter.specNumber가 cap_spec과 같은 기록을 고른다.
-    결과 수는 정수 hit_count를 우선하며, 없으면 hits 목록 길이를 사용한다.
-    두 값 모두 읽을 수 없으면 None이다. grounding_chunks*, *not_fetched*,
-    hit_dispositions 최상위 항목은 제외한다. n_probe는 대상 규격과 관계없이
-    라벨 필드가 있는 노드를 집계한다.
+    filter.specNumber가 cap_spec과 같은 검색에서 정수 hit_count를 우선하며,
+    없으면 hits 목록 길이를 사용한다. 두 값 모두 읽을 수 없으면 None이다.
     """
-    records, n_probe = [], 0
-
-    def _walk(node, label=None):
-        nonlocal n_probe
-        if isinstance(node, list):
-            for e in node:
-                _walk(e, label)
-            return
-        if not isinstance(node, dict):
-            return
-        own = next((str(node[f]).strip() for f in _PROBE_LABEL_FIELDS
-                    if isinstance(node.get(f), str) and node[f].strip()), None)
-        here = own or label
-        if own:
-            n_probe += 1
-            filt = node.get("filter")
-            target = filt.get("specNumber") if isinstance(filt, dict) else None
-            if isinstance(target, str) and target.strip() == cap_spec:
-                cnt = node.get("hit_count")
-                if not isinstance(cnt, int) or isinstance(cnt, bool):
-                    hits = node.get("hits")
-                    cnt = len(hits) if isinstance(hits, list) else None
-                records.append((here or "?", cnt))
-        for k, v in node.items():
-            if isinstance(v, (dict, list)):
-                _walk(v, here or k)
-
-    for key, val in retrieval_log.items():
-        norm = key.lower()
-        if norm.startswith("grounding_chunks") or "not_fetched" in norm or norm == "hit_dispositions":
-            continue
-        _walk(val, key)
-    return records, n_probe
+    records, _ = _probe_records_and_hits(retrieval_log)
+    matches = []
+    for label, node in records:
+        filt = node.get("filter")
+        target = filt.get("specNumber") if isinstance(filt, dict) else None
+        if isinstance(target, str) and target.strip() == cap_spec:
+            cnt = node.get("hit_count")
+            if not isinstance(cnt, int) or isinstance(cnt, bool):
+                hits = node.get("hits")
+                cnt = len(hits) if isinstance(hits, list) else None
+            matches.append((label, cnt))
+    return matches, len(records)
 
 
 def check_rule_8_capability_probe_disclosure(text: str, retrieval_log: dict | None = None) -> dict:
@@ -5195,7 +5244,7 @@ _RECOGNIZED_SPECID_RE = re.compile(
     r"|\bISO/IEC\s+\d{2,5}"
     r"|\bRFC\s+\d{3,5}"
     r"|\b[A-Z]\.\d{3}\b"        # ITU-T bare (e.g. X.691)
-    r"|\b\d{2}\.\d{3}\b",       # 3GPP bare (e.g. 23.032 / 38.331)
+    rf"|\b{_SPEC_NUMBER}",
     re.IGNORECASE,
 )
 _DECODABLE_ARTIFACT_RE = re.compile(
@@ -5466,11 +5515,12 @@ _CONSUMPTION_MARKERS = ("body-consumption ledger", "회수 본문 소비 원장"
 
 
 def _answer_quote_spans(text: str) -> list:
-    """답변에서 비교할 인용 조각과 주변 문맥을 (span, context) 목록으로 반환한다.
+    """답변에서 비교할 인용과 주변 문맥을 (span, context) 목록으로 반환한다.
 
     일반 줄의 따옴표 인용, blockquote의 따옴표 인용 또는 따옴표 없는 각 줄을 읽는다.
     연속된 blockquote 전체는 context로 유지한다. 뒤쪽 대괄호 인용 표기와 가장자리
-    마크업을 제거하고 생략 표지에서 나눈다. 길이 기준 미만 또는 한글 포함 조각은 제외한다.
+    마크업을 제거한다. 생략 전후는 한 인용으로 유지해 짧은 부분까지 함께 대조한다.
+    한글이 섞여 있어도 길이 기준을 충족하는 원문 구절이 있으면 인용 전체를 대조한다.
     인용의 의미나 실제 원문 여부는 이 함수에서 판정하지 않는다."""
     units: list = []           # (unit_text, is_blockquote, context_block)
     cur: list = []
@@ -5505,12 +5555,9 @@ def _answer_quote_spans(text: str) -> list:
 
     out = []
     for s, ctx in pairs:
-        core = re.sub(r'\s*\[[^\]]*\]\s*$', '', s).strip().strip('"“”*>').strip()
-        for part in _ELISION_RE.split(core):
-            part = part.strip().strip('"“”*').strip()
-            if len(part) < _QUOTE_CLAUSE_FLOOR or _HANGUL.search(part):
-                continue
-            out.append((part, ctx))
+        core = re.sub(rf'\s+(?!{_OMISSION})\[[^\]]*\]\s*$', '', s).strip().strip('"“”*').strip()
+        if any(len(part.strip()) >= _QUOTE_CLAUSE_FLOOR for part in _HANGUL.split(core)):
+            out.append((core, ctx))
     return out
 
 
@@ -5556,7 +5603,7 @@ def _verified_external_pdf_ledger_quote(span: str, context: str, row: list,
     chunk = _clean_cell(row[1])
     if row[-1].strip().lower() != "external-normative" or not chunk.startswith("web:"):
         return False
-    if not _span_in_body(span, _clean_cell(row[2])):
+    if not _quote_in_body(span, _clean_cell(row[2])):
         return False
     handle = chunk[4:]
     disclosed_handles = set(_ARTIFACT_HANDLE_RE.findall(context))
@@ -5570,7 +5617,7 @@ def _verified_external_pdf_ledger_quote(span: str, context: str, row: list,
             continue
         body, url = record.get("verbatim"), record.get("source_url")
         if (record.get("status") != "external-normative" or not isinstance(body, str)
-                or body not in observations.get(handle, []) or not _span_in_body(span, body)
+                or body not in observations.get(handle, []) or not _quote_in_body(span, body)
                 or not isinstance(url, str) or url not in _receipt_bindings(retrieval_log).get(handle, set())
                 or _completed_receipt_time(record.get("retrieved_at")) is None
                 or "selected_complete_pages" in record
@@ -5626,9 +5673,9 @@ def _verified_external_pdf_ledger_quote(span: str, context: str, row: list,
             pages = set()
             for index, marker in enumerate(markers):
                 end = markers[index + 1].start() if index + 1 < len(markers) else len(body)
-                if _span_in_body(span, body[marker.end():end]):
+                if _quote_in_body(span, body[marker.end():end]):
                     pages.add(int(marker[1]))
-            if markers and _span_in_body(span, body[:markers[0].start()]):
+            if markers and _quote_in_body(span, body[:markers[0].start()]):
                 pages.add(int(markers[0][1]) - 1)
             disclosed_pages = {int(number) for number in re.findall(r"\bPDF\s*p(?:age)?\.?\s*(\d+)\b", context, re.I)}
             if disclosed_pages:
@@ -5648,7 +5695,7 @@ def _verified_external_pdf_ledger_quote(span: str, context: str, row: list,
                 if (isinstance(actual, str)
                         and document in {item[1] for item in _designations_in(actual)}
                         and re.search(r"\bV" + re.escape(edition) + r"\b", actual, re.I)
-                        and _span_in_body(span, actual)):
+                        and _quote_in_body(span, actual)):
                     return True
         except Exception:
             continue
@@ -5740,7 +5787,7 @@ def _verified_pdf_quote(span: str, context: str, retrieval_log: dict,
                 if (actual != text or document not in {item[1] for item in _designations_in(actual)}
                         or not re.search(r"\bV" + re.escape(edition) + r"\b", actual, re.I)):
                     continue
-                if _span_in_body(span, actual):
+                if _quote_in_body(span, actual):
                     return True
                 # A PDF text operator can split one printed word into multiple runs.
                 # Reflow the same verified page by glyph geometry; do not erase word
@@ -5752,7 +5799,7 @@ def _verified_pdf_quote(span: str, context: str, retrieval_log: dict,
                     if layout_page.rotation:
                         layout_page.transfer_rotation_to_content()
                     layout = layout_page.extract_text(extraction_mode="layout")
-                    if _span_in_body(span, layout):
+                    if _quote_in_body(span, layout):
                         return True
                 except Exception:
                     continue
@@ -5861,7 +5908,7 @@ def check_answer_quote_provenance(text: str, retrieval_log: dict | None = None,
         저장 본문 일치면 stored, 라이브 일치면 live다. 둘 다 없고 조회 불가 ID가
         하나라도 있으면 unreachable, 모든 조회가 완료됐으면 absent다."""
         for cid, observations in bodies.items():
-            if any(_span_in_body(sp, b, asn1=_is_asn1_chunk(cid, coll_map)) for b in observations):
+            if any(_quote_in_body(sp, b, asn1=_is_asn1_chunk(cid, coll_map)) for b in observations):
                 return "stored"
         blind = False
         for cid in bodies:
@@ -5869,7 +5916,7 @@ def check_answer_quote_provenance(text: str, retrieval_log: dict | None = None,
             if full is None:
                 blind = True
                 continue
-            if _span_in_body(sp, full, asn1=_is_asn1_chunk(cid, coll_map)):
+            if _quote_in_body(sp, full, asn1=_is_asn1_chunk(cid, coll_map)):
                 return "live"
         return "unreachable" if blind else "absent"
 
@@ -5881,7 +5928,7 @@ def check_answer_quote_provenance(text: str, retrieval_log: dict | None = None,
     titles = _retrieval_title_strings(retrieval_log)
     preserved = {cid for cid, observations in bodies.items() if any(b.strip() for b in observations)}
 
-    ledger_rows = []          # (canonicalised span cell, [chunkIds the row binds it to])
+    ledger_rows = []          # (span cell, [chunkIds the row binds it to])
     external_pdf_rows = []
     if trail_text:
         for row in _claim_grounding_ledger_rows(trail_text):
@@ -5889,7 +5936,7 @@ def check_answer_quote_provenance(text: str, retrieval_log: dict | None = None,
                 external_pdf_rows.append(row)
             if not (_ledger_status_is_direct(row[-1]) or _external_ledger_body_binding(row, retrieval_log, bodies)):
                 continue
-            cell = _canon_span(_clean_cell(row[2])) if len(row) > 2 else ""
+            cell = _clean_cell(row[2]) if len(row) > 2 else ""
             cids = (_LEDGER_CHUNKID_RE.findall(_clean_cell(row[1]))
                     if len(row) > 1 else [])
             ledger_rows.append((cell, cids))
@@ -5899,6 +5946,13 @@ def check_answer_quote_provenance(text: str, retrieval_log: dict | None = None,
     truncated, unreachable = [], []
     for sp, ctx in spans:
         c = _canon_span(sp)
+        def matches_ledger(cell):
+            if _QUOTE_ELISION_RE.search(sp):
+                # A row with only the first fragment cannot bind the entire quote.
+                return _quote_in_body(sp, cell)
+            canonical = _canon_span(cell)
+            return canonical and (canonical in c or c in canonical)
+
         if (_verified_pdf_quote(sp, ctx, retrieval_log, answer_path, pdf_cache)
                 or any(_verified_external_pdf_ledger_quote(sp, ctx, row, retrieval_log, bodies, pdf_cache)
                        for row in external_pdf_rows)):
@@ -5923,7 +5977,7 @@ def check_answer_quote_provenance(text: str, retrieval_log: dict | None = None,
             # preserved: "absent from every body" would then be a fact about the LOG, not
             # about the answer. Count it, name it, judge nothing.
             src = [cid for cell, cids in ledger_rows
-                   if cell and (cell in c or c in cell) for cid in cids]
+                   if matches_ledger(cell) for cid in cids]
             if src and not any(cid in preserved for cid in src):
                 unjudgeable.append((sp[:120], src[0]))
                 continue
@@ -5932,10 +5986,10 @@ def check_answer_quote_provenance(text: str, retrieval_log: dict | None = None,
                 continue
             off_pipeline.append(sp[:120]); continue
         bound = any(
-            cell and (cell in c or c in cell) and any(
-                any(_span_in_body(sp, body, asn1=_is_asn1_chunk(cid, coll_map))
+            matches_ledger(cell) and any(
+                any(_quote_in_body(sp, body, asn1=_is_asn1_chunk(cid, coll_map))
                     for body in bodies.get(cid, []))
-                or _span_in_body(sp, live_body(cid) or "",
+                or _quote_in_body(sp, live_body(cid) or "",
                                  asn1=_is_asn1_chunk(cid, coll_map))
                 for cid in cids if cid in bodies)
             for cell, cids in ledger_rows)

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import base64
 import os
+import secrets
 import sys
 from pathlib import Path
 
@@ -35,6 +36,19 @@ if str(_HERE) not in sys.path:
 from axis import PROJECT_ROOT  # noqa: E402  저장소 루트의 선언 정본
 
 ENV_FILE = PROJECT_ROOT / ".env"
+
+
+def generate_neo4j_password() -> str:
+    """Neo4j 초기 설정 명령이 옵션으로 해석할 수 없는 192비트 난수를 생성한다."""
+    return secrets.token_hex(24)
+
+
+def neo4j_startup_error(password: str) -> str | None:
+    """고정 이미지가 기동할 때 neo4j-admin 옵션으로 해석하는 값은 미리 거절한다."""
+    if password.startswith("-"):
+        return ("NEO4J_PASSWORD가 '-'로 시작하면 Neo4j가 옵션으로 인식합니다. "
+                "새 DB는 초기 비밀번호를 바꾸고 기존 DB는 관리자와 설정을 확인하세요.")
+    return None
 
 
 class MissingCredential(RuntimeError):

@@ -120,13 +120,15 @@ class DiscoveryTests(unittest.TestCase):
             with self.subTest(html=html[:70]), self.assertRaises(ValueError):
                 self.cr.parse_release_catalog(html)
 
+    @patch.dict(os.environ, SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
     def test_fresh_discovery_writes_http_sha_and_keeps_unknown_existing_release_visible(self):
         url = self.cr.BASE_URL + '?q=1'
         with patch.object(self.cr, 'PROJECT_ROOT', self.root), \
-                patch.object(self.cr.requests, 'get', return_value=response(url, portal(self.codes))):
+                patch.object(self.cr.requests, 'get', return_value=response(url, portal(self.codes))) as get:
             source = self.cr._source_dir('RAN2')
             (source / 'Rel-22').mkdir(parents=True)
             names = self.cr.discover_releases('RAN2')
+        self.assertEqual(get.call_args.kwargs['headers'], {'User-Agent': 'SPECTRA/1.0 (approved)'})
         self.assertEqual(names[-3:], ['Rel-20', 'Rel-21', 'Rel-22'])
         receipt = self.cr.LAST_RELEASE_DISCOVERY
         raw = self.root / receipt['raw_html']
@@ -163,11 +165,14 @@ class DiscoveryTests(unittest.TestCase):
             return response(url, html)
         return patch.object(self.cr.requests, 'get', side_effect=get)
 
+    @patch.dict(os.environ, SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)')
     def test_empty_release_requires_two_zero_passes_two_positive_controls_and_preserves_keys(self):
         with patch.object(self.cr, 'PROJECT_ROOT', self.root), patch.object(self.cr.time, 'sleep'), \
                 self.empty_cr_context() as get:
             report = prep.prepare_cr(self.root, 'RAN2', releases=['Rel-21'], accept_first=True, crawler=self.cr)
             self.assertEqual(get.call_count, 4)  # zero / positive / independent zero / positive
+            for call in get.call_args_list:
+                self.assertEqual(call.kwargs['headers'], {'User-Agent': 'SPECTRA/1.0 (approved)'})
             accepted = report['releases'][0]
             self.assertEqual(accepted['rows'], 0)
             self.assertEqual(accepted['independent_passes'], 2)

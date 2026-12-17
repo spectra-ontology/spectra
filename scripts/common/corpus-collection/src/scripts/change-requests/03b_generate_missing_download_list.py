@@ -28,7 +28,7 @@ from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'meetings'))
-from ran_common import write_text_atomic
+from ran_common import source_headers, write_text_atomic
 
 
 _REL_RE = re.compile(r'^Rel-(\d+)$')
@@ -43,11 +43,6 @@ TSG_OF = {
 }
 
 ALL_WGS = ["RAN1","RAN2","RAN3","RAN4","RAN5"]
-
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-                  '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-}
 
 BASE = Path(__file__).resolve().parents[3]
 
@@ -109,9 +104,10 @@ def collect_disk_zips(wg):
 
 
 def extract_ftp_url(portal_url, max_retries=3):
+    headers = source_headers()
     for _ in range(max_retries):
         try:
-            r = requests.get(portal_url, headers=HEADERS, timeout=15)
+            r = requests.get(portal_url, headers=headers, timeout=15)
             r.raise_for_status()
             m = re.search(r"window\.location\.href='(https://www\.3gpp\.org/ftp/[^']+)'", r.text)
             if m:

@@ -555,11 +555,20 @@ cp logs/capability/answer/manual_inputs/first_question.md \
 | 조회 기록 `retrieval_log.json` | 실제 probe·hit·본문 조회·외부 확인·답변 해시 |
 | `retrieval_log.json`의 `full_chunk_reads.bodies_ref`가 가리키는 `*_bodies.jsonl` | 별도 파일에 보관하는 조회 본문. `retrieval_log.json`과 함께 보존 |
 
+목차 확인, 검색 결과별 처리, 자료 보유 여부, 재생성 내역은
+[조회 기록 옵션](../../../scripts/capability/answer/README.md#retrieval-records)으로 추가합니다.
+최종 해시는 검토가 끝난 뒤 `--seal-answer`로 기록합니다.
+
 **근거와 조건을 함께 확인하기:** 답변 감사는 인용을 실제로 조회한 본문과 조회 기록에 대조합니다.
 조회 기록에 등록한 본문은 규범 문장의 사용 여부와 별도 검토 사유도
 확인합니다. 예를 들어 적용 조건 뒤의 동작만 인용했다면, 원문 전체를 읽고 그 전제와
 예외가 답변의 설명 범위에 반영됐는지 확인하세요. 조건 시작어와 생략 부호를 확인하는
 인용 절단 검사는 참고용(advisory) 휴리스틱이며, 의미 검토는 원문 대조와 독립 검토에서 수행합니다.
+
+아래첨자 `K<sub>1</sub>`는 `K₁`처럼 표기할 수 있습니다. 인용에서 구절을 생략한 자리는
+`[…]`로 표시하고, 조건이나 예외가 빠져 뜻이 바뀌지 않았는지 독립 검토에서 확인하세요.
+수식·표의 배치를 확인할 때는 원본 PDF를 열거나 선택 도구 `pdftoppm`(Ubuntu의 `poppler-utils`)으로
+해당 쪽을 이미지로 변환합니다.
 
 구현을 확장할 때는
 [답변 감사 코드](../../../scripts/capability/answer/answer_pipeline/audit_answer.py)의
@@ -583,6 +592,12 @@ C=docs/capability/answer/cases/first_question
 감사의 `n/a`(적용 대상 아님)·advisory(참고)·판정 불가 항목도 확인합니다.
 `--strict`는 진행을 차단하는 blocking 계층의 결과를 종료 코드에 반영합니다.
 주장의 의미적 타당성은 원문 대조와 독립 검토로 함께 확인하세요.
+
+**TS 한 건만 구축했다면** WG별 `domain_synonyms.json`이 없거나 질문과 일치하는 기능이 없어
+어휘 확장이나 카탈로그 결과가 0건일 수 있습니다. TS 38.331·ASN.1 근거가 필요한 질문은
+규칙 16·19·20의 참고 결과와 미확인 항목을 함께 기록합니다. `probe_entity_partitions.py`는
+선택 WG의 `tdocNumber`·`crNumber`·`specNumber`·`sectionId`를 정확히 대조합니다. 검색 결과가
+없으면 적재한 범위와 식별자를 확인하고, 필요한 규격과 판본을 다음 조회 대상으로 남기세요.
 
 최종 완료는 다음을 함께 만족할 때 기록합니다.
 

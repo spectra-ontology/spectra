@@ -23,7 +23,7 @@ BASE_URL = "https://list.etsi.org/scripts/wa.exe"
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from common import HEADERS, WG_LIST_NAMES, is_nr_archive_code, source_path, archive_links
+from common import source_headers, WG_LIST_NAMES, is_nr_archive_code, source_path, archive_links
 
 _PROJECT = next(p for p in Path(__file__).resolve().parents
                 if (p / "scripts/common/common/email_message_index.py").is_file())
@@ -35,7 +35,7 @@ from atomic_io import write_text_atomic  # noqa: E402
 def fetch_page(url):
     """URL fetch, 실패 시 None 반환"""
     try:
-        with closing(requests.get(url, headers=HEADERS, timeout=30, allow_redirects=False)) as resp:
+        with closing(requests.get(url, headers=source_headers(), timeout=30, allow_redirects=False)) as resp:
             resp.raise_for_status()
             if resp.status_code != 200:
                 return None

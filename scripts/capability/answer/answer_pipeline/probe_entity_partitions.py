@@ -133,7 +133,7 @@ def probe(entity_id: str, wg: int | None) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="선택 WG 컬렉션의 entity 식별 필드 조회")
-    ap.add_argument("--id", required=True, help="TDoc/CR 번호 (예: R5-253194)")
+    ap.add_argument("--id", required=True, help="TDoc·CR·규격 번호 또는 sectionId (예: R5-253194, 38.214)")
     ap.add_argument("--wg", type=int, choices=range(1, 6), help="WG 번호 1~5 (생략 시 id 접두사로 추론)")
     ap.add_argument("--json", action="store_true", help="JSON 출력 (retrieval_log 첨부용)")
     args = ap.parse_args()

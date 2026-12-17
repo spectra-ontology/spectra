@@ -33,7 +33,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from common import WG_LIST_NAMES, HEADERS, parse_archive_code, positive_int, source_path
+from common import WG_LIST_NAMES, source_headers, parse_archive_code, positive_int, source_path
 
 # 02의 파싱·필터 로직을 그대로 재사용 (모듈명이 숫자로 시작해 일반 import 불가)
 _spec = importlib.util.spec_from_file_location(
@@ -74,9 +74,10 @@ def fetch_a1(url, max_retries=3, timeout=60):
     timeout 기본 60초 — 거대 페이지 재대조 시 --timeout 120 권장.
     """
     _acquire_token()
+    headers = source_headers()
     for attempt in range(max_retries):
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=timeout)
+            resp = requests.get(url, headers=headers, timeout=timeout)
             resp.raise_for_status()
             return resp.text
         except requests.HTTPError as e:

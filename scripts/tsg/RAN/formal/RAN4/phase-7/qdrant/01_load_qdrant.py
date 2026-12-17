@@ -53,7 +53,7 @@ from common.embedding_registry import (  # noqa: E402
     local_encoder_for,
     load_local_encoder,
 )
-from common.gpu_duty import REST, rested  # noqa: E402
+from common.gpu_duty import rest_ratio, rested  # noqa: E402
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 
@@ -144,7 +144,7 @@ class EmbeddingClient:
         if progress is None:
             return rested(encode)
         try:
-            return progress.embed(texts, encode, around=rested, rest_ratio=REST,
+            return progress.embed(texts, encode, around=rested, rest_ratio=rest_ratio(),
                                   initialize=lambda: load_local_encoder(self.config.encoder))
         except BaseException:
             print("  " + progress.format_line(), flush=True)

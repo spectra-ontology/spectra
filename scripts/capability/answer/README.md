@@ -47,7 +47,7 @@
 | `evaluate_evolution.py` | 유효한 이전·현재 디렉터리의 유일한 질문 키로 답변을 짝지어 문자열 지표와 등록 문자열 패턴을 비교한다. 답변·패턴이 없으면 회귀 검사 미실행으로 표시하며, 품질 개선은 별도 평가로 판단한다. 첫 cycle은 빈 이전 디렉터리를 준비하고 보고서는 답변 디렉터리 밖에 둔다 |
 | `test_retrieve.py` · `test_audit_gates.py` | 검색 통합 시험 · 감사 검사 각각에 대응하는 시험 |
 | `test_corpus_membership.py` | 합성 컬렉션 응답·임시 디렉토리로 존재 조회와 오류 시 receipt 발급 보류를 확인하는 오프라인 회귀 시험 |
-| `test_board_write_retrieval_log.py` | 검색 파라미터 기록, 참조한 실행 기록의 원본 복원·입력 보호·원자적 갱신을 확인하는 오프라인 회귀 시험 |
+| `test_board_write_retrieval_log.py` | 검색 파라미터·감사 입력 기록, 명시적 답변 봉인, 원본 복원·입력 보호·원자적 갱신을 확인하는 오프라인 회귀 시험 |
 | `test_board_fetch_chunks.py` · `test_board_workspace.py` | TR 식별정보·전체 본문 회수, 구축본별 환경과 컬렉션 연결, 선언·관측 구분, 응답 상한과 시간 초과 정리를 합성 입력으로 검사한다 |
 | `test_evaluate_evolution.py` | 합성 답변·패턴으로 비교 범위, 빈 패턴·모호한 질문 키·유효하지 않은 디렉터리 거부와 입력 보존을 확인하는 오프라인 회귀 시험 |
 | `test_deliberation_context.py` | 합성 의존성으로 정상 드라이버 경로·직접 이메일 블록 보존·페이지 순회·본문과 식별자 검증·중복 충돌 거절·채널별 오류 격리를 확인하는 오프라인 회귀 시험 |
@@ -75,6 +75,43 @@ python3 scripts/capability/answer/answer_pipeline/test_corpus_membership.py
 python3 scripts/capability/answer/answer_pipeline/test_board_write_retrieval_log.py
 python3 scripts/capability/answer/answer_pipeline/test_evaluate_evolution.py
 python3 scripts/capability/answer/answer_pipeline/test_deliberation_context.py
+```
+
+<a id="retrieval-records"></a>
+### 조회 기록과 답변 봉인
+
+작업팩의 설치 해석기 `PY`를 사용한다. `C`는 실제 케이스, `D`는 해당 검색의 중간 파일 폴더로 바꾼다.
+실제 조회한 자료에 해당하는 옵션만 사용한다. `--dry-run`을 추가하면 파일을 쓰기 전에 입력을 검사한다.
+
+```bash
+C=docs/capability/answer/cases/local_question
+D=logs/capability/answer/local_question
+W=scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py
+"$PY" -B "$W" --log "$C/retrieval_log.json" --chunks "$D/chunks.json" \
+  --probes "$D/probes.json" --probe-results "$D/probe_results.json" \
+  --toc-sweep "$D/sweep.json" --hit-dispositions "$D/hits.json" \
+  --web-receipts "$D/web_receipts.json"
+```
+
+`--chunks`는 검색 원문과 해시를 저장하며 기존 답변 봉인은 보존한다. 아래 네 옵션은
+`--chunks`와 함께 쓰거나 기존 원장에 `--log`와 함께 따로 적용한다. 재생성 이력은 누적하고
+나머지 항목은 지정한 것만 교체하므로 해당 항목의 전체 기록을 준다.
+
+| 옵션 | JSON 입력 |
+|---|---|
+| `--toc-sweep` | 규격별 `spec`, `sections_enumerated`(열거한 절 수 또는 절 목록), `candidates_read`(본문을 읽은 후보 절 목록) |
+| `--hit-dispositions` | `chunkId`, `reason`, `read_chars`를 담은 목록. 1순위 hit의 처분에는 열람량을 남긴다. 조회 실패는 0으로 기록한다 |
+| `--corpus-membership-receipts` | `corpus_membership.py --out`이 만든 규격별 조회 범위와 판정 파일 |
+| `--regenerations` | 재생성 후 `reason`, `reprobed`(다시 실행해 기록한 probe의 `name` 목록), `answer_sha256_after`(새 답변 원본의 SHA-256)를 담은 레코드 |
+
+재생성 때는 `sha256sum "$C/01_spectra_answer.md"`의 첫 필드를 사용해 새 기록을 준비한다.
+`"$PY" -B "$W" --log "$C/retrieval_log.json" --regenerations "$D/regen.json"`으로 추가한다.
+[감사](../../../docs/capability/answer/flywheel/process/audit-tools.md#answer-audit-checks)와 독립 검토를 마치면
+별도 명령으로 최종 답변을 봉인한다. 이때만 `provenance.answer_sha256`과 봉인 시각을 기록한다.
+봉인 뒤 파일 해시를 포함해 감사를 다시 실행한다.
+
+```bash
+"$PY" -B "$W" --log "$C/retrieval_log.json" --seal-answer
 ```
 
 ## 파일 이름

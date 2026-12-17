@@ -42,6 +42,7 @@ def _load_module(name: str, path: Path):
 os.environ["SPECTRA_EMAIL_WG"] = "3"  # per-WG 라우팅: dc 로드 전 강제(포트/컬렉션 자동 정합)
 sys.path.insert(0, str(PIPELINE))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts/common"))
+from common import credentials
 from common.atomic_io import publish_json_set
 dc = _load_module("deliberation_context", PIPELINE / "deliberation_context.py")
 ga = _load_module("generate_answer_gate", PIPELINE / "generate_answer.py")
@@ -474,7 +475,7 @@ def _publish_results(outputs):
 
 
 def main() -> int:
-    driver = GraphDatabase.driver(dc.NEO4J_URI, auth=dc.NEO4J_AUTH)
+    driver = GraphDatabase.driver(dc.NEO4J_URI, auth=credentials.neo4j_auth())
     try:
         fix = sample_fixtures(driver)
         primary_v3 = make_v3_log(

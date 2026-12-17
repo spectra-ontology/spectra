@@ -24,6 +24,7 @@ from pathlib import Path
 # scripts/tsg/RAN/email/common/phase-0/common.py → .git 을 가진 조상 = 리포 루트
 WORKSPACE_ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".git").exists())
 sys.path.insert(0, str(WORKSPACE_ROOT / "scripts" / "common" / "common"))
+from source_http import source_headers  # noqa: E402
 import axis  # noqa: E402
 
 # Email Layer 수집 단위 (RAN1~5 + TSG_RAN). ETSI LISTSERV 리스트 이름 매핑.
@@ -161,11 +162,6 @@ from email_fetch_status import (  # noqa: E402
     FETCH_FAILURE_STATUSES, FAILED_FILE_STATUSES, message_file_status,
 )
 
-
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-                  '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-}
 
 BASE_URL = "https://list.etsi.org"
 

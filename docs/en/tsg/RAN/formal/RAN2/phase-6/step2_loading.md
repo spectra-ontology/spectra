@@ -43,7 +43,7 @@ The [Step 3 metadata filter check](step3_validation.md#level-3--metadata-filters
 | Input limit | 8,192 tokens. The loader truncates longer chunks just before loading and reports the number truncated. |
 | Collection | ran2_tdoc_chunks (Cosine distance) |
 
-> Between batches, the loader pauses for the embedding duration multiplied by a rest ratio. `scripts/common/common/gpu_duty.py` sets the default, and `SPECTRA_GPU_REST` overrides it. Sustained GPU use without pauses can make the host unresponsive. Estimate total load time by multiplying the active-throughput estimate by (1 + rest ratio). Pausing leaves the batch composition and vectors unchanged.
+> The pause after each batch equals its embedding time multiplied by the rest ratio. The default is 0 on CPU and 0.5 on CUDA. Set `SPECTRA_GPU_REST` to adjust it. Estimate file I/O and uploads separately.
 
 ### Indexes
 

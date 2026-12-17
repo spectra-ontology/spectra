@@ -41,7 +41,7 @@ python3 scripts/tsg/RAN/formal/RAN2/phase-6/qdrant/02_load_qdrant.py --collectio
 | 입력 한도 | 8,192 토큰. 넘는 청크는 적재 직전에 잘리고, 적재기가 잘린 수를 출력한다 |
 | 컬렉션 | ran2_tdoc_chunks (Cosine 거리) |
 
-> 주의: 적재기는 임베딩 한 번에 걸린 시간에 쉼 비율을 곱한 만큼 쉬고 다음 배치로 간다(`scripts/common/common/gpu_duty.py`, 쉼 비율은 환경 변수 `SPECTRA_GPU_REST` 로 바꾸고 기본값은 그 파일이 정한다). GPU 를 쉬지 않고 오래 돌리면 호스트가 멈춘다. 그래서 전체 적재 시간은 쉼 없이 잰 처리 속도로 어림한 값의 (1 + 쉼 비율) 배다. 쉼은 배치 구성을 바꾸지 않으므로 벡터는 같다.
+> 배치 대기 시간은 임베딩 계산 시간에 대기 비율을 곱한 값입니다. 기본 비율은 CPU 0, CUDA 0.5이며 `SPECTRA_GPU_REST`로 조정합니다. 파일 읽기와 업로드 시간은 별도로 계산합니다.
 
 ### 인덱스
 

@@ -23,6 +23,9 @@ import subprocess
 import sys
 from urllib.parse import parse_qs, urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
+from source_http import source_headers  # noqa: E402
+
 STEPS = ('email.source', 'email.normalize', 'email.kg', 'email.vectors',
          'email.anchors', 'email.health', 'email.injection')
 # Transport/work budgets bound resource use, not ontology/CQ acceptance.
@@ -183,7 +186,7 @@ def bounded_fetch(url, *, get=None):
     if get is None:
         import requests
         get = requests.get
-    kwargs = dict(headers={'User-Agent': 'SPECTRA bounded adoption check'},
+    kwargs = dict(headers=source_headers(),
                   timeout=30, stream=True, allow_redirects=False)
     system_ca = Path('/etc/ssl/certs/ca-certificates.crt')
     if not os.environ.get('REQUESTS_CA_BUNDLE') and system_ca.is_file():

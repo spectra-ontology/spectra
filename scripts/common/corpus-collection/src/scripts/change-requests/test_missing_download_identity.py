@@ -24,6 +24,22 @@ class MissingDownloadIdentityTests(unittest.TestCase):
         spec.loader.exec_module(module)
         return module
 
+    def test_full_and_missing_lists_use_approved_identity_and_reject_invalid_settings_before_retry(self):
+        full = self.load('03_generate_download_list_ran.py')
+        portal = 'https://portal.3gpp.org/fixture'
+        ftp = 'https://www.3gpp.org/ftp/fixture.zip'
+        for extract in (full.extract_ftp_url_from_portal, missing.extract_ftp_url):
+            with self.subTest(extract=extract.__name__), patch.object(missing.requests, 'get') as get:
+                get.return_value.text = f"window.location.href='{ftp}'"
+                with patch.dict('os.environ', SPECTRA_HTTP_USER_AGENT='SPECTRA/1.0 (approved)'):
+                    self.assertEqual(extract(portal), ftp)
+                get.assert_called_once_with(portal, headers={'User-Agent': 'SPECTRA/1.0 (approved)'}, timeout=15)
+                get.reset_mock()
+                with patch.dict('os.environ', SPECTRA_HTTP_USER_AGENT='invalid'), \
+                        self.assertRaisesRegex(ValueError, 'SPECTRA_HTTP_USER_AGENT'):
+                    extract(portal)
+                get.assert_not_called()
+
     def test_missing_generator_rejects_incomplete_truth_before_writing_and_retries(self):
         good = {'spec_number': '38.331', 'wg_tdoc': 'R2-000001',
                 'wg_tdoc_url': 'https://example.invalid/portal'}

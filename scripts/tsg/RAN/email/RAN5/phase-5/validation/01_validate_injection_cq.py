@@ -29,6 +29,7 @@ from pathlib import Path
 
 PROJECT_ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".git").exists())
 sys.path.insert(0, str(PROJECT_ROOT / "scripts/common"))
+from common import credentials
 from common.atomic_io import publish_json_set
 PIPELINE = PROJECT_ROOT / "scripts/capability/answer/answer_pipeline"
 RESULTS_DIR = PROJECT_ROOT / "logs/tsg/RAN/email/RAN5/phase-5"
@@ -474,7 +475,7 @@ def _publish_results(outputs):
 
 
 def main() -> int:
-    driver = GraphDatabase.driver(dc.NEO4J_URI, auth=dc.NEO4J_AUTH)
+    driver = GraphDatabase.driver(dc.NEO4J_URI, auth=credentials.neo4j_auth())
     try:
         fix = sample_fixtures(driver)
         primary_v3 = make_v3_log(

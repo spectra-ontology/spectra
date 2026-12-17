@@ -30,7 +30,7 @@ from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import unquote
 
-from common import WG_LIST_NAMES, HEADERS, BASE_URL, data_raw_path, log_path, write_atomic, safe_child_path
+from common import WG_LIST_NAMES, source_headers, BASE_URL, data_raw_path, log_path, write_atomic, safe_child_path
 sys.path.insert(0, str(Path(__file__).resolve().parents[6] / 'scripts/common/common'))
 from email_fetch_status import FAILED_FILE_STATUSES, message_file_status
 
@@ -58,10 +58,11 @@ def _acquire_token():
 
 def fetch_with_rate_limit(url, max_retries=3):
     """Token Bucket rate limit + retry 적용하여 URL fetch, (bytes, encoding) 반환"""
+    headers = source_headers()
     for attempt in range(max_retries):
         _acquire_token()
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=30)
+            resp = requests.get(url, headers=headers, timeout=30)
             resp.raise_for_status()
             return resp.content, resp.encoding or 'utf-8'
         except requests.HTTPError as e:

@@ -362,6 +362,12 @@ empty database and port requirements in §1.
 | Measured package and model sizes | A fresh CPU-only Python 3.10.12 environment verified 28 pinned packages and their dependencies. The 76 downloaded wheels totaled 337,614,717 bytes, and 77 packages were installed including pip. The virtual environment, wheels, and pip cache together occupied about 1.86 GB on disk. A separate check measured the 10 pinned BGE-M3 files at 2,293,315,801 bytes, or about 2.29 GB. Original documents, Docker images, and databases require additional space. |
 | First smoke test | The `--smoke` procedure in §5.1 uses a fixed representative sample covering TS, meetings, contributions, CR, TR, and email. Choose a separate scope for actual work in §5.2. |
 
+In a **corporate WSL2 installation** without systemd, the user started the Docker daemon manually
+with proxy settings and included `localhost,127.0.0.1` in `no_proxy` (§4.1). Both the smoke test
+and a single-TS build passed. The CPU build used an explicit `SPECTRA_GPU_REST=0`, now the CPU default.
+The environment lacked a PDF renderer, so the user could not check equations and tables visually.
+Use a PDF viewer or `pdftoppm` for that check. The full-data storage figures above come from the development environment.
+
 GPU use requires a driver that supports the CUDA 13.0 build of the default torch
 wheel. On Windows, follow the NVIDIA Windows driver and WSL kernel requirements
 in [Docker GPU support](https://docs.docker.com/desktop/features/gpu/). CPU
@@ -610,7 +616,7 @@ PY="$PWD/scripts/common/bootstrap/.venv-cpu/bin/python" # GPU profile uses scrip
 "$PY" -B scripts/common/bootstrap/doctor.py --smoke --plan
 ```
 
-The 3GPP meeting listing collector uses `SPECTRA/1.0` as its User-Agent. Only if
+The Python collectors for 3GPP and ETSI share the User-Agent `SPECTRA/1.0`. Only if
 your company has specified a separate identification label, use
 `SPECTRA_HTTP_USER_AGENT="SPECTRA/1.0 (approved-label)"` in the repository root's
 `.env` or shell environment. The label in parentheses accepts 1 to 40 ASCII
@@ -1262,6 +1268,10 @@ selected scope. These checks cover a different scope than the authored competenc
 for a whole WG. Use the `full` route only after reviewing the data and resource requirements and
 explicitly choosing a full WG build.
 
+**Changing scope.** Compare options with `--preview` before starting a build. Once the runner
+records its context or steps in `state.json`, even a preview of another scope is refused.
+Use a fresh checkout for the new scope and keep the original `scope.json` and `state.json` for resuming.
+
 <a id="bounded-examples"></a>
 
 #### Examples by goal and shared setup
@@ -1867,6 +1877,7 @@ afterward.
 
 The plan stops if package installation or scope preparation fails. For a work scope,
 keep `NEO4J_PASSWORD` from **the repository-root `.env` of the work checkout** secure.
+If you supply an initial password for a new DB, avoid a leading `-`. Neo4j reads it as an option.
 The username is `neo4j`. An existing password environment variable takes precedence and
 is not written back to `.env` by the installer, so set the same value in later terminals.
 **The smoke DB uses `<run-directory>/source/.env` from §5.1.** When practicing, use the command
@@ -1931,7 +1942,9 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh "${PROFILE_ARGS[@]}" 
 ```
 
 This is the plan command without `--plan`. There is no `--run` option in `install.sh`.
-It reuses the virtual environment, scope, and settings. The real run checks the prepared
+It reuses the virtual environment, scope, and settings. If a stage still shows `running` or `failed`,
+confirm the original process has stopped, inspect partial outputs, and follow §8 to resume with
+`--retry-step stage@WG`. The real run checks the prepared
 CQ meeting scope, then downloads and verifies the pinned model. If doctor reports a FAIL,
 the build does not start. The runner then checks the identity of the code, scope, inputs,
 and model and verifies the empty-DB requirement. It executes collection, parsing, loading,
@@ -1977,8 +1990,10 @@ Phase 7 TS embedding for RAN1–5 reports model initialization, computation, pau
 uploads separately. Long-running work reports progress about every 30 seconds, and counts
 increase after processing succeeds. The remaining embedding time estimate (`남은 임베딩`)
 uses completed character counts and observed throughput. It includes configured pauses but
-excludes initialization, uploads, and follow-up checks. Read it as an estimate for embedding
-the selected input, not a completion time for the whole build.
+excludes initialization, uploads, and follow-up checks. Work builds default to a rest ratio
+of 0 on CPU and 0.5 on CUDA. A 20-second GPU batch pauses for 10 seconds. Adjust the ratio
+with `SPECTRA_GPU_REST`. CPU use can drop to zero during a pause. Check the stage log first.
+Qdrant point counts increase after upload.
 
 ## 8. Stop, recover, and resume
 

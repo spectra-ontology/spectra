@@ -19,9 +19,9 @@ python3 -B scripts/common/bootstrap/isolated_smoke.py --execute --step status
 
 Compose가 해석하는 bind 원본도 같은 새 volume을 가리키도록 DIND 내부에 `/workspace → /work` 별칭을 만든다. 실행기에서 사용하는 `/workspace/...` 절대경로가 daemon에서도 같은 파일로 해석되는지 실제 bind probe의 파일 해시로 확인한다.
 
-[Ubuntu 빌드 파일](ubuntu2204.Dockerfile.txt)은 빈 build context로 실행하며 Python 3.10, LibreOffice, libarchive, 개발 헤더, Docker CLI와 Compose를 새로 설치한다. `install-python`은 `isolated_smoke.py`의 `PYTHON_SOURCE_PATHS`에 선언한 정본 `requirements.txt`와 설치용 Python 소스만 새 repo volume의 전용 디렉터리에 복사한다. 파일별 SHA256을 검증 기록에 저장하고 복사한 바이트를 확인한 다음, 별도 venv에 고정 pip와 `install_python_packages.py`를 실행한다. 일반 pip 전송이 실패하면 공식 PyPI의 SHA를 대조하는 bounded wheel 경로로 복구하고, 설치 후 `pip check`와 실제 패키지 inventory를 기록한다. 원본 `.env`, venv, 모델 cache, 원본 자료와 DB를 복사하는 동작은 없다.
+[Ubuntu 빌드 파일](ubuntu2204.Dockerfile.txt)은 빈 빌드 컨텍스트에서 Python 3.10, LibreOffice와 `python3-uno`, libarchive, 개발 헤더, Docker CLI와 Compose를 설치한다. `install-python`은 `PYTHON_SOURCE_PATHS`에 선언한 `requirements.txt`와 설치용 소스만 새 볼륨에 복사하고 각 파일의 SHA-256을 확인한다. 원본 `.env`와 가상환경, 모델 캐시, 원문과 DB는 원래 환경에 둔다. 별도 가상환경에서 고정 pip를 설치하고 패키지 설치와 검증에 모두 `--profile cpu`를 사용한다. CPU 전용 PyTorch 휠은 CPython 3.10과 Linux x86_64용이다.
 
-`SPECTRA_PYTHON_DOWNLOAD_MODE=bounded`로 `install-python`을 실행하면 처음부터 bounded 경로를 사용한다. 회사의 별도 패키지 index를 사용하는 경우 `SPECTRA_PYTHON_DOWNLOAD_MODE=pip`로 일반 pip 설치를 선택한다. 실제 구성 inventory는 새 volume의 `/workspace/python-package-inventory.json`에 남긴다.
+`SPECTRA_PYTHON_DOWNLOAD_MODE`가 기본값 `auto` 또는 `bounded`이면 공식 CPU 휠을 먼저 검증해 캐시에 저장하고 의존성을 확인한 뒤 나머지 휠을 검증해 설치한다. `pip`를 선택해도 PyTorch는 고정된 공식 CPU 휠을 사용한다. 설치 후 `pip check` 결과와 패키지 목록은 `/workspace/python-package-inventory.json`에 기록한다.
 
 조직 네트워크가 별도 CA를 사용하는 새 시험은 `prepare --ca-cert`로 시작한다. 공개 PEM의 형식·만료·1 MiB 크기 제한을 Docker 작업 전에 검사하고, CA 내용 해시와 설치 순서를 검증 기록에 저장한다. 공개 인증서만 해당 기록 폴더에 보존하며 개인키와 인증서 외의 내용은 거절한다.
 
@@ -40,17 +40,16 @@ CA 설치 뒤 helper가 실행하는 pip·requests·SSL 호출은 새 컨테이�
 
 helper는 pip 26.2.2를 먼저 고정 설치하고 `PIP_DEFAULT_TIMEOUT=120`, `PIP_RESUME_RETRIES=10`으로 큰 휠의 중단 후 재개를 사용한다. fresh Ubuntu 기본 pip 22.0.2가 대용량 전송 중 중단된 측정과 이어지는 설치 결과를 각각 로그로 보존한다. HF cache도 새 volume의 `/workspace/hf-home`으로 지정한다.
 
-큰 응답을 중간에 끊는 네트워크에서는 pip의 해석 결과를 먼저 만들고 wheel 단위로 내려받는 경로를 사용할 수 있다. 다음 수동 재시도는 **`install-python`이 준비한 시험 실행기 안에서** 실행한다. `SPECTRA_BOOTSTRAP_TOOLS`에는 호스트의 검증 기록에서 `python_bootstrap_source.runner_root` 값을 확인해 지정한다. 이 경로는 `/workspace/python-bootstrap-tools/<소스 계약 SHA256>`이며, 프로젝트 전체를 복사하기 전에도 설치용 소스가 들어 있다. `prefetch_python_wheels.py`는 기본적으로 계획만 출력하고 `--execute`에서 다운로드한다. pip report의 각 URL·SHA256을 공식 PyPI metadata의 파일명·URL·크기·SHA256과 대조하며, 각 전송 조각을 journal에 기록하고 최종 파일 전체 SHA256을 확인한다.
+휠 전송이 중단되면 **`install-python`이 준비한 시험 실행기 안에서** 같은 CPU 프로필과 캐시로 재시도한다. `SPECTRA_BOOTSTRAP_TOOLS`에는 호스트 검증 기록의 `python_bootstrap_source.runner_root` 값을 지정한다. 이 명령은 해당 디렉터리에서 검증한 설치 소스와 `requirements.txt`를 사용한다.
 
 ```bash
-source /workspace/preflight-venv/bin/activate
+PY=/workspace/preflight-venv/bin/python
 : "${SPECTRA_BOOTSTRAP_TOOLS:?검증 기록의 python_bootstrap_source.runner_root를 지정한다}"
-python -m pip install requests==2.32.5 filelock==4.1.0
-python -m pip install --dry-run --ignore-installed --report /workspace/python-resolution.json -r /workspace/preflight-requirements.txt
-python -B "$SPECTRA_BOOTSTRAP_TOOLS/scripts/common/bootstrap/prefetch_python_wheels.py" --report /workspace/python-resolution.json --wheelhouse /workspace/fresh-wheel-cache --execute --receipt /workspace/python-wheelhouse-receipt.json
-python -m pip install --no-index --find-links /workspace/fresh-wheel-cache -r /workspace/preflight-requirements.txt
-python -m pip check
-python -B "$SPECTRA_BOOTSTRAP_TOOLS/scripts/common/bootstrap/collect_python_inventory.py" --requirements /workspace/preflight-requirements.txt --output /workspace/python-package-inventory.json
+tools="$SPECTRA_BOOTSTRAP_TOOLS/scripts/common/bootstrap"
+"$PY" -B "$tools/install_python_packages.py" --profile cpu --mode bounded --execute \
+  --cache-root /workspace/python-downloads &&
+"$PY" -B "$tools/collect_python_inventory.py" --profile cpu \
+  --output /workspace/python-package-inventory.json
 ```
 
 모델도 고정 revision의 파일 목록과 내용 해시를 유지하면서 bounded HTTPS 전송을 선택할 수 있다. 다음 명령은 **별도로 프로젝트 소스 번들을 시험 실행기에 복사한 뒤 해당 저장소 루트에서** 실행한다. `download_pinned_model.py`는 초기 설치용 소스 복사 목록에 포함되지 않는다. 기존 branch ref를 보존하고 고정 commit snapshot과 상대 blob link를 만든다. 동일 cache의 downloader들은 Hugging Face와 같은 per-blob lock을 사용한다. 중단 후 재실행하면 완료한 조각의 실제 바이트 해시를 다시 대조한다.

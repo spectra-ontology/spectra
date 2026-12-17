@@ -16,7 +16,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath
-import secrets
 import signal
 import shutil
 import socket
@@ -694,6 +693,8 @@ def execute(args, data):
         doctor.fetch_model(); rep = doctor.Report(); doctor.check_model(rep)
     require(rep.count('FAIL') == 0, 'pinned BGE-M3 local model verification failed')
     import torch
+    from common.credentials import generate_neo4j_password
+    from common.gpu_duty import default_rest_ratio
     cuda_available = torch.cuda.is_available()
     require(cuda_available or args.allow_cpu, 'CUDA unavailable; explicit --allow-cpu permits this bounded profile')
     args.work_dir.mkdir(parents=True, mode=0o700)
@@ -707,8 +708,9 @@ def execute(args, data):
     env = os.environ.copy(); env['PYTHONDONTWRITEBYTECODE'] = '1'; env['PYTHONUNBUFFERED'] = '1'
     # Inherit only the validated client ID from the release .env, not the file itself.
     env[SOURCE_USER_AGENT_ENV] = source_agent
-    env['SPECTRA_GPU_REST'] = '0.5' if cuda_available else '0'
-    env['NEO4J_PASSWORD'] = secrets.token_urlsafe(24); env['NEO4J_USER'] = 'neo4j'
+    env['SPECTRA_GPU_REST'] = str(default_rest_ratio(cuda_available))
+    env['NEO4J_PASSWORD'] = generate_neo4j_password()
+    env['NEO4J_USER'] = 'neo4j'
     # Every smoke child and later source-based lookup must use the checked RAN1 instance.
     env['NEO4J_URI'] = namespace['neo4j_uri']
     env.pop('NEO4J_BOLT', None)

@@ -24,7 +24,7 @@ from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
-from common import WG_LIST_NAMES, HEADERS, data_raw_path, log_path, write_atomic, safe_child_path
+from common import WG_LIST_NAMES, source_headers, data_raw_path, log_path, write_atomic, safe_child_path
 
 # Token Bucket rate limiter (12 req/s, burst 20)
 _bucket_lock = threading.Lock()
@@ -60,10 +60,11 @@ def _acquire_token():
 
 def download_one(url, out_path, max_retries=3):
     """파일 1개 다운로드. 성공 시 파일 크기, 실패 시 None."""
+    headers = source_headers()
     for attempt in range(max_retries):
         _acquire_token()
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=60)
+            resp = requests.get(url, headers=headers, timeout=60)
             if resp.status_code == 429:
                 time.sleep(60)
                 continue

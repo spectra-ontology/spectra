@@ -16,7 +16,7 @@ Follow the [standard procedure](flywheel-process.md) for the order of work and t
 | 2 | `audit_domain_vocab_4_layer.py` | `scripts/common/data-integrity/` | ⑤ ⑦ | L1/L2 strings, L3 rule numbers and keywords, and L4 dictionary access and coverage conditions |
 | 3 | `audit_capability_mapping_coverage.py` | `scripts/tsg/RAN/domain-vocab/` | ⑤ ⑦ | Coverage of 12 critical terms in all six L4 dictionaries |
 | 4 | `audit_answer.py` | `scripts/capability/answer/answer_pipeline/` | ⑤ | Automated per-answer rule checks for the answer body and evidence ledger. The tool's own `"rule"` fields define which rules it checks |
-| 5 | `test_retrieve.py` | `scripts/capability/answer/answer_pipeline/` | ⑤ | Integration tests for domain vocabulary, chapter context, catalog enumerations, cross-WG queries, and the Feature catalog |
+| 5 | `test_retrieve.py` | `scripts/capability/answer/answer_pipeline/` | ⑤ | Offline retrieval checks with `--portable`, or integration checks against WG dictionaries, the feature catalog and Qdrant |
 | 6 | `audit_classtype_coverage.py` | `scripts/tsg/RAN/formal/common/classification/` | ⑤ ⑦ | Regressions and baseline drift in Qdrant `classType` values and Neo4j labels |
 | 7 | `validate_feature_catalog.py` | `scripts/common/ontology/` | ③ ⑤ | Checks Feature catalog IEs, clauses, and capability items against Qdrant to reduce self-confirmation bias |
 | 8 | `apply_base_to_ran.py` | `scripts/tsg/RAN/domain-vocab/` | ③ | Idempotently synchronizes the critical group in `BASE.json` to all five RAN dictionaries |
@@ -37,6 +37,21 @@ Additional tools
 ## 2. Example commands by step
 
 `$PY` is the absolute path to the installed interpreter recorded in the task pack. See [Section 2 of the user manual](../../../../common/process/internal_user_manual.md#2-check-your-installation-and-build-scope) for how to set it. Replace `<사이클ID>` (cycle ID) and `<사이클 디렉토리>` (cycle directory) with values from the actual run. Keep the cycle record under `docs/capability/answer/flywheel/cycles/cycle-{NN}-{슬러그}-{날짜}/`.
+
+### Fresh checkout or a single TS
+
+Use the installed interpreter. These commands check the distributed specification registry and synthetic examples offline. For `test_retrieve.py`, `unittest discover` selects the same tests as `--portable`.
+
+```bash
+"$PY" -B scripts/capability/answer/answer_pipeline/test_retrieve.py --portable
+"$PY" -B scripts/capability/answer/answer_pipeline/test_audit_gates.py --portable
+```
+
+The retrieval test runs the same question before and after adding a temporary WG dictionary. When `domain_synonyms.json` is missing, `generate_answer.py` keeps the original question as the sole entry in `expanded_queries` and records the gap in `_domain_vocab.vocab_gaps`. The catalog totals are zero because the question produced no lookup candidates. An empty enumeration list distinguishes this case from a completed lookup with `status=completed` and `count=0`.
+
+### Full integration and audit cycle
+
+Run `test_retrieve.py` without flags for integration. It uses the generated RAN1–5 dictionaries, the shared feature catalog, cross-WG Qdrant collections including ASN.1, and `logs/capability/answer/improvements/q1_retrieval_log.json`. The script returns 1 for failures, errors or skipped checks. Record the offline and integration results separately. The default `test_audit_gates.py` also includes the development replay cases.
 
 ```bash
 # ⑤ Automated answer audit
@@ -66,6 +81,13 @@ Additional tools
 For regression comparison, put the answer bodies for the same question in both directories under the same filename, as described in [steps ④ and ⑥a of the standard procedure](flywheel-process.md#%E2%91%A3-regenerate-answers). If you maintain a separate development benchmark, point `--prev-dir` and `--curr-dir` at its answer directories.
 
 Some tools offer a diagnostic mode that can report failures and still exit with code 0. Check both the exit code and the individual verdicts. The documentation audit checks for specific text. The four-layer audit checks the configured strings, rules, and dictionary conditions. Separately compare the code and results to confirm that the changes reached the documents, the contents agree, the caller and model receive the intended inputs, answers follow the rules, and aliases are correct. If the checks at ⑦ or the verification of the actual changes are unfinished, resolve them before recording completion or starting another cycle.
+
+<a id="answer-audit-checks"></a>
+### Three checks for an answer audit
+
+- The audit recognizes **specification and part numbers** before a Korean particle, as in `38.331에` and `38.141-2에서는`. For a claim that a specification is outside the corpus, `ABSENCE-RECEIPT` checks its `corpus_membership_receipts` verdict against the live corpus. For a claim that a clause is absent, Rule 30 checks the table of contents and the record of candidate clauses read for that specification.
+- Keep the **subscript value** in a quotation. R47 treats `K<sub>1</sub>`, `K₁`, and `K1` alike. Mark an omitted passage with `[…]` or `[...]`. The audit treats bare `…` and `...` in the answer as source text. For a corpus quotation, the retained passages must appear in order in a single retrieved body and a single evidence ledger row. Independent review checks omitted conditions and the interpretation against the source.
+- **Probe counts** in Rules 3, 8, and 33 include search records in `probes` or `discovery_probes` and searches logged under other keys with both a label and a result. Repeated searches with the same name count separately. The total excludes individual hits, body reads, hit dispositions, and regeneration history.
 
 ---
 

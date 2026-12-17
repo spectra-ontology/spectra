@@ -40,7 +40,7 @@ python3 scripts/tsg/RAN/formal/RAN1/phase-6/metadata/01_enrich_metadata.py
 | 입력 한도 | 8,192 토큰. 넘는 청크는 적재 직전에 잘리고, 적재기가 잘린 수를 출력한다 |
 | 적재 묶음 | 128 청크 (GPU 미세배치 4) |
 
-> 주의: 적재기는 임베딩 한 번에 걸린 시간에 쉼 비율을 곱한 만큼 쉬고 다음 배치로 간다(`scripts/common/common/gpu_duty.py`, 쉼 비율은 환경 변수 `SPECTRA_GPU_REST` 로 바꾸고 기본값은 그 파일이 정한다). GPU 부하를 조절하는 설정이며, 전체 적재 시간은 쉼 없이 잰 처리 속도와 (1 + 쉼 비율)을 함께 고려해 어림한다. 쉼은 배치 구성을 바꾸지 않으므로 벡터는 같다.
+> 배치 대기 시간은 임베딩 계산 시간에 대기 비율을 곱한 값입니다. 기본 비율은 CPU 0, CUDA 0.5이며 `SPECTRA_GPU_REST`로 조정합니다. 파일 읽기와 업로드 시간은 별도로 계산합니다.
 
 모델 · 차원 · 한도는 `scripts/common/common/embedding_registry.py` 가 컬렉션별로 정하고, 적재기는 그 값을 읽는다. 외부 임베딩 API 는 쓰지 않으므로 토큰 단가가 없다.
 

@@ -25,17 +25,13 @@ from bs4 import BeautifulSoup
 
 THIS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(THIS_DIR))
-from common import (WG_LIST_NAMES, data_raw_path, archive_code_year_month,
+from common import (source_headers, WG_LIST_NAMES, data_raw_path, archive_code_year_month,
                     load_archive_records)  # noqa: E402
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
 BASE_URL = "https://list.etsi.org/scripts/wa.exe"
 
-HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    ),
+ACCEPT_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
 }
@@ -61,7 +57,7 @@ def fetch_etsi_archives(wg_key: str, session: requests.Session):
     list_name = WG_LIST_NAMES[wg_key]
     url = f"{BASE_URL}?A0={list_name}"
     try:
-        resp = session.get(url, headers=HEADERS, timeout=45)
+        resp = session.get(url, headers={**source_headers(), **ACCEPT_HEADERS}, timeout=45)
     except requests.RequestException as e:
         return None, None, f"request_error: {e}", url
     if resp.status_code != 200:

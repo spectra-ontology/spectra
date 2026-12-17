@@ -473,6 +473,7 @@ def run_step(step: stage_graph.Step, *, resource_environment: dict | None = None
     env = child_env()
     if resource_environment:
         env.update(resource_environment)
+    env["PYTHONUNBUFFERED"] = "1"
     monitor = resource_monitor(env)
     STEP_LOG_DIR.mkdir(parents=True, exist_ok=True)
     secrets = secret_values(env)
@@ -484,8 +485,10 @@ def run_step(step: stage_graph.Step, *, resource_environment: dict | None = None
         log.flush()
         def record(line):
             line = redact(line, secrets)
-            sys.stdout.write(line)
             log.write(line)
+            log.flush()
+            sys.stdout.write(line)
+            sys.stdout.flush()
         rc = stream_command(cmd, record, cwd=PROJECT_ROOT, env=env,
                             pass_fds=lock_fds(PROJECT_ROOT), shell=isinstance(cmd, str),
                             resource_check=monitor)
@@ -851,7 +854,7 @@ def execute(picked: list[stage_graph.Step], state: dict, allow_open: bool,
             raise Refused("단계 사이에 구축 산출 파일이 바뀌었다")
         inputs = contract_manifest(PROJECT_ROOT, s.inputs, s.wg)
 
-        print(f"\n=== {s.key} ({s.kind}) ===")
+        print(f"\n=== {s.key} ({s.kind}) ===", flush=True)
         state["steps"][s.key] = {"status": "running", "started": now(), "inputs": inputs}
         save_state(state)
         step_clock = time.monotonic()

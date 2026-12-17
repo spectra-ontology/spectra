@@ -27,7 +27,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
-from common import WG_LIST_NAMES, HEADERS, BASE_URL, FETCH_FAILURE_STATUSES, positive_int, source_path
+from common import WG_LIST_NAMES, source_headers, BASE_URL, FETCH_FAILURE_STATUSES, positive_int, source_path
 
 _PROJECT = next(p for p in Path(__file__).resolve().parents
                 if (p / "scripts/common/common/email_message_index.py").is_file())
@@ -59,10 +59,11 @@ def _acquire_token():
 
 def fetch_with_rate_limit(url, max_retries=3):
     """Token Bucket rate limit + retry 적용하여 URL fetch, (bytes, encoding) 반환"""
+    headers = source_headers()
     for attempt in range(max_retries):
         _acquire_token()
         try:
-            resp = requests.get(url, headers=HEADERS, timeout=30)
+            resp = requests.get(url, headers=headers, timeout=30)
             resp.raise_for_status()
             return resp.content, resp.encoding or 'utf-8'
         except requests.HTTPError as e:

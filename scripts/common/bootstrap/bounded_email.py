@@ -32,6 +32,7 @@ ROOT = sg.PROJECT_ROOT
 sys.path.insert(0, str(ROOT / 'scripts/common'))
 # E-0의 flat common.py와 공용 common 패키지를 서로 다른 import 경로로 읽는다.
 from common import axis
+from common.source_http import source_headers
 from common.service_endpoints import QDRANT_URL
 
 PHASE0 = Path('scripts/tsg/RAN/email/common/phase-0')
@@ -151,7 +152,7 @@ def fetch_response(crawler, url: str, limit: int) -> tuple[bytes, str]:
     """응답을 상한까지 스트리밍하며 리디렉션·상한 초과를 게시 전에 거절한다."""
     require(limit > 0, '선택 메일의 남은 응답 바이트 한도가 없다')
     crawler._acquire_token()
-    with crawler.requests.get(url, headers=crawler.HEADERS, timeout=(10, 30),
+    with crawler.requests.get(url, headers=source_headers(), timeout=(10, 30),
                               stream=True, allow_redirects=False) as response:
         actual, expected = urlsplit(response.url), urlsplit(url)
         require(response.status_code == 200 and actual.scheme == expected.scheme

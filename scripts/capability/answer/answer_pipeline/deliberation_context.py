@@ -73,7 +73,6 @@ _SPEC_REF = (axis.tree_path("docs", wg=_PARTITION, track="email", phase=5)
              / "design-spec" / "anchor_injection_spec.md").relative_to(axis.PROJECT_ROOT).as_posix()
 
 NEO4J_URI = axis.bolt_uri(_PARTITION)
-NEO4J_AUTH = credentials.neo4j_auth()
 QDRANT = "http://localhost:6333"
 EMAIL_COLL = axis.qdrant_collection(_PARTITION, "email_chunks")
 SEM_CHANNELS = ("tdoc", "resolution", "section")
@@ -557,7 +556,7 @@ def build_deliberation_context(v3_log, question_text=""):
       degrade/early-return 경로에서도 산출·반환(질문 임베딩 → Qdrant ran1_email_chunks 벡터검색만).
     degrade(§1.4): D 엔티티 0 → hard/easy [] ; 인프라 비가용 → 해당 블록 {"status":"unavailable"}.
     hard/easy 는 독립 degrade(Qdrant 장애여도 easy 는 Neo4j-only 로 생존). direct 도 독립 degrade.
-    Neo4j 패키지는 D→E 조인이 필요할 때만 import하며, 미설치 시 이미 산출한 direct 블록을 보존한다.
+    D→E 조인이 필요할 때 Neo4j 패키지와 자격증명을 확인하며, 둘 중 하나가 없어도 direct 블록을 보존한다.
     """
     # ---- direct (질문→E 직접 채널, S6/§1~§6) — D 독립(E⊥D): D-side 결과와 무관하게 먼저 산출 ----
     try:
@@ -593,7 +592,7 @@ def build_deliberation_context(v3_log, question_text=""):
 
     try:
         from neo4j import GraphDatabase  # D→E 조인 의존성; 미설치도 D-side 비가용으로 처리
-        driver = GraphDatabase.driver(NEO4J_URI, auth=NEO4J_AUTH)
+        driver = GraphDatabase.driver(NEO4J_URI, auth=credentials.neo4j_auth())
     except Exception as e:  # noqa: BLE001 — 드라이버 생성 실패 = D-side 비가용(direct 는 생존)
         unavail = {"status": "unavailable", "reason": f"neo4j driver failed: {e}"}
         return {"_deliberation_context": unavail, "_deliberation_threads": unavail,

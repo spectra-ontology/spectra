@@ -124,15 +124,21 @@ system_prompt §0.7 step 5 와 Rule 29 · 30 · 33 을 따른다.
    - Stage 0 에서 적어 둔 외부 표준 인출 대상은 정확한 위치(spec 번호 + 절/표)와 원문을 가져온다 (§0.4 7d, §0.8c). URL 만 적는 것은 인용이 아니다.
    - 핵심 판정은 공개 3GPP/ETSI 원문과 교차 확인한다 (§0.4 7b). 실패하면 시도한 출처와 실패 사유를 audit_trail 에 남긴다.
 8. **기록 도구로 원장 작성**: 가져온 본문 · probe · 외부 출처 조회 기록을 손으로 옮겨 적지 않는다.
+   `C`와 `D`를 현재 케이스와 검색작업 폴더로 바꾼다. [감사 입력 형식](../../../scripts/capability/answer/README.md#retrieval-records)에
+   맞춰 실제 기록이 있는 옵션을 사용한다. `--dry-run`으로 입력을 먼저 검사할 수 있다.
    ```
-   "$PY" -B scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py \
-       --chunks <chunks.json> --log <케이스>/retrieval_log.json \
-       --probes <검색작업>/probes.json --probe-results <검색작업>/probe_results.json \
-       --web-receipts <web_receipts.json>
+   C=docs/capability/answer/cases/local_question
+   D=logs/capability/answer/local_question
+   W=scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py
+   "$PY" -B "$W" --log "$C/retrieval_log.json" --chunks "$D/chunks.json" \
+       --probes "$D/probes.json" --probe-results "$D/probe_results.json" \
+       --toc-sweep "$D/sweep.json" --hit-dispositions "$D/hits.json" \
+       --web-receipts "$D/web_receipts.json"
    ```
    본문 SHA256과 실행 식별자가 포함된 `*_bodies.jsonl`이 생기고, `retrieval_log.json`의
    `bodies_ref`가 그 파일을 가리킨다. `full_chunk_reads` · `probes` · `web_verification` ·
-   `provenance`도 채워진다. 원장과 참조된 본문을 함께 보존한다.
+   `provenance`도 채워진다. 원장과 참조된 본문을 함께 보존한다. `--chunks`는 기존 답변의
+   봉인을 보존하고, Stage 9의 `--seal-answer`만 최종 답변 해시와 봉인 시각을 기록한다.
 
 **확인** (§0.6 게이트): `retrieval_log.json` 에 ① collection 과 chunkId 가 있는 실제 hit, ② 점수가 붙은 의미검색 결과가 있고, ③ docx · zipfile · grep 흔적이 없다. 이 셋을 직접 열어 확인하기 전에는 이 답을 SPECTRA 답변이라 부르지 않는다.
 
@@ -151,7 +157,10 @@ system_prompt §0.7 step 5 와 Rule 29 · 30 · 33 을 따른다.
 1. **Claim-Grounding Ledger** (Rule 17): `| claim | chunkId | verbatim span | status |`. 답변이 기대는 주장마다 한 행을 쓴다.
    - `적재` — span 이 그 chunk 본문 안에 글자 그대로 있다.
    - `정황` — 관련은 있지만 다른 IE · 절의 본문이다. 이것을 `적재`로 적지 않는다.
-   - `미적재` — corpus 밖 근거다. 붙이기 전에 `corpus_membership.py <spec…>` 를 돌려 조회 범위와 판정 결과를 `corpus_membership_receipts` 에 남긴다. 한 파티션에 없다는 것만으로 미적재라고 하지 않는다.
+   - `미적재` — corpus 밖 근거다. 규격별로 판정하기 전에 대상 규격 전체를
+     `corpus_membership.py`로 조회해 `--out "$D/membership.json"`으로 저장한다.
+     `"$PY" -B "$W" --log "$C/retrieval_log.json" --corpus-membership-receipts "$D/membership.json"`으로
+     조회 범위와 판정을 원장에 기록한다. 한 파티션의 0건과 전수 판정을 구분한다.
    - `external-normative` — 공인 식별자가 있는 외부 표준 원문. 정확한 위치와 원문을 함께 적는다 (§0.4 7d). 판번호가 있는 외부 표준의 절 번호는 판(MM/YYYY)을 밝힌다 (§0.8a-vi).
    - 식별자의 위치 주장은 그 식별자 자신을 정의하는 chunk 로 뒷받침한다. 형제 필드나 다른 절에 이름만 나온 것을 근거로 쓰지 않는다 (Rule 31).
    - "반드시 · 항상 · 불가능" 같은 양태는 근거 조항이 그 양태를 가질 때만 쓴다 (§0.10 item 3).
@@ -207,8 +216,7 @@ system_prompt §0.8의 완료 기준과 §0.10을 따른다. 하위 에이전트
 
 1. 본문을 확정한 뒤 파일 경로와 SHA256을 원장에 기록한다 (Rule 35 (d)).
    ```
-   "$PY" -B scripts/capability/answer/answer_pipeline/board_write_retrieval_log.py \
-       --log <케이스>/retrieval_log.json --seal-answer
+   "$PY" -B "$W" --log "$C/retrieval_log.json" --seal-answer
    ```
 2. 유지보수·조건 진단 후보를 채택한 새 케이스라면 위 명령에
    `--evidence-workflow <새 workflow 폴더>`를 추가한다. 최종 본문과 후보·요청·호출 기록이
@@ -252,8 +260,12 @@ system_prompt §0.11 과 Rule 35 를 따른다. 지적은 맞춰야 할 답안�
 1. **결함을 부류로 본다.** 이 답 하나의 문제인지, 규칙서 · 게이트 · 검색 도구의 문제인지 먼저 가린다. 뒤쪽이면 `/flywheel-cycle` 로 근본을 고친 뒤 이 절차로 돌아온다. 규칙 문구와 게이트는 항상 짝으로 바꾼다 (AGENTS.md §0.0).
 2. **기존 답변을 활성 케이스 밖으로 옮긴다.** 재생성 중에는 열거나 입력에 포함하지 않는다(Rule 35 (b)). 이전 답변·조회 기록의 보존과 게이트 반례의 분리는 [케이스 안내의 재생성 절차](../../../docs/capability/answer/cases/README.md#답변-재생성과-반례-보존)를 따른다. 반례는 재생성 완료 후 별도 테스트 입력으로 관리한다.
 3. **지적 항목마다 probe 를 새로 만든다.** 지적이 가리키는 조항 · 전제 · 예외를 corpus 에서 다시 찾고, corpus 가 담을 수 없는 것은 웹에서 원문을 가져온다. 다시 찾지 못한 지적은 아직 근거가 아니다.
-4. Stage 3부터 다시 진행한다: 근거 원장 작성 → 본문 재생성 → 감사 → 독립 검토 → 최종 경로·해시 기록.
-5. `retrieval_log.json` 의 `regenerations` 목록에 재생성 기록(사유 · 다시 돌린 probe 이름)을 한 항목 추가한다. 기록 없는 변경은 손보수로 간주된다 (Rule 35 (c)). 기존 로그가 본문 없는 옛 형식이면 기록 도구가 덮어쓰기를 거부하므로 `--regenerate` 를 붙인다.
+4. Stage 3부터 새 조회 기록과 본문을 만든다. 본문이 없는 옛 로그를 의도적으로 갱신할 때만
+   `--chunks`에 `--regenerate`를 추가한다.
+5. Stage 7 전에 `$D/regen.json`에 `reason`, `reprobed`(재실행한 probe의 `name` 목록),
+   `answer_sha256_after`(`sha256sum "$C/01_spectra_answer.md"`의 첫 필드)를 기록한다.
+   `"$PY" -B "$W" --log "$C/retrieval_log.json" --regenerations "$D/regen.json"`으로
+   이력을 추가한다. Stage 7~9의 감사·독립 검토·봉인·재감사를 진행한다 (Rule 35).
 
 ## 보조 도구
 
