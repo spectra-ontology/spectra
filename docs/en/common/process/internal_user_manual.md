@@ -2,11 +2,30 @@
 
 **English** · [한국어](../../../common/process/internal_user_manual.md)
 
-Learn how to **find evidence, answer questions, plan features, and produce
-reports** from the data you have built. This is the reference for running
-features and confirming their results. Use the [getting started guide](internal_agent_workflow.md)
-to decide on a goal and scope, then the [installation guide](internal_install_guide.md)
-to prepare the computer and data.
+Use your data to **find evidence, answer questions, plan features, and produce reports**.
+For a first installation, follow the [getting started guide](internal_agent_workflow.md) and
+[installation guide](internal_install_guide.md).
+
+<a id="first-question"></a>
+
+**Once the smoke test passes, send just one question in the current Claude Code or Codex session.**
+Ask your own work question or try this example.
+
+> How does TS 38.211 define PUSCH physical resource mapping? Please use the available sources and cite the version and relevant clauses.
+
+The agent checks the available specification versions, meetings, and original text first. If those
+sources cover your question, the agent uses them to answer. If you need more, agree on the materials
+and resource limits, then **build only that selection in a work database**. Tell the agent
+[where you will run the build](internal_install_guide.md#installation-target), on a personal PC
+(`--target pc`) or on the allocated server (`--target server`).
+
+| What you want to know | What to check first |
+|---|---|
+| How a standard defines a behavior | Select [one TS and one Release](internal_install_guide.md#bounded-specs) and check the version of the document you receive. |
+| What a meeting decided | Check the meeting's [final report](internal_install_guide.md#bounded-reports). |
+| What participants proposed | Review the [TDoc list](internal_install_guide.md#bounded-tdocs), document count, and resource budget first. If you proceed, the build processes the full text of all contributions in the selected meeting folder. |
+
+The steps below are for the agent or for anyone running the commands manually.
 
 | Goal | Section |
 |---|---|
@@ -19,19 +38,15 @@ to prepare the computer and data.
 | Start a meeting or technical analysis report | §8 |
 | Troubleshoot and confirm first use on your own PC | §§9–10 |
 
-Run the commands in WSL2 Bash from the **working source directory that contains
+Run the commands in Bash on WSL2 or Ubuntu Linux from the **working source directory that contains
 the current data and `.env`**. If you completed the smoke test, use the
 `source_only_work_root` from `result.json` as described in §5.1 of the
 installation guide. Keep `PY` set to the absolute path of the Python from the
 installed distribution. See §2 for setup instructions.
 
-The examples assume that RAN1 TS data is available in the working directory.
-A working group (WG) identifies an area of interest, not a request to download
-everything. Start by answering one question from what you already have. If you
-need more, check the supported routes and the specific input selection in
+The examples assume that RAN1 TS data is available. Choose your area of interest by working
+group (WG), then select the actual inputs in
 [§5.2 of the installation guide](internal_install_guide.md#52-select-the-data-for-your-work).
-Small work builds support selected TS and TR documents from RAN1–RAN5, meeting
-TDocs and final reports by meeting, CR packs, and exact email messages.
 
 For TS and TR, select multiple WGs and source types with
 `--document WG:KIND:SPEC:Release` and choose one release per specification. For
@@ -504,7 +519,8 @@ For other WGs, use the WG's own entry point and `--help`. Support for
 ## 4. Create the first question file and task pack
 
 A task pack is a directory containing the input, instructions, and reference
-documents. Create the question file and then prepare the pack as shown below.
+documents. If you [ask in chat](#first-question), the agent prepares the question
+file and task pack. To do this manually, follow the example below.
 Use only the question as input, without a previous answer or an expected result.
 
 ```bash

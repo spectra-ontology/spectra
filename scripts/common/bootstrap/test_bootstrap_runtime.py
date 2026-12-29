@@ -1179,34 +1179,68 @@ class PublishedPortTests(unittest.TestCase):
 
 
 class DiskSpaceTests(unittest.TestCase):
-    def report_for(self, scope, *, smoke=False, free=100e9):
+    def report_for(self, scope, *, smoke=False, free=100e9, docker_free=None, missing_docker=False):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
-            stack.enter_context(patch.object(doctor, "PROJECT_ROOT", Path(directory)))
-            stack.enter_context(patch.object(doctor, "docker_root", return_value=None))
+            root = Path(directory)
+            docker = root / "unavailable" if missing_docker else None
+            if docker_free is not None:
+                docker = root / "docker"
+                docker.mkdir()
+                stack.enter_context(patch.object(doctor, "os", SimpleNamespace(
+                    stat=lambda path: SimpleNamespace(st_dev=2 if path == docker else 1))))
+            stack.enter_context(patch.dict(os.environ, {}, clear=True))
+            stack.enter_context(patch.object(doctor, "PROJECT_ROOT", root))
+            stack.enter_context(patch.object(doctor, "docker_root", return_value=docker))
             stack.enter_context(patch.object(stage_graph, "load_scope", return_value=scope))
-            stack.enter_context(patch.object(doctor.shutil, "disk_usage",
-                                             return_value=SimpleNamespace(free=free)))
+            def usage(path):
+                return SimpleNamespace(free=docker_free if path == docker else free)
+            stack.enter_context(patch.object(doctor.shutil, "disk_usage", side_effect=usage))
             report = doctor.Report()
             doctor.check_disk(report, smoke=smoke)
             return report
 
-    def test_missing_scope_does_not_require_the_full_build_footprint(self):
-        report = self.report_for(None)
-        self.assertEqual(report.count("FAIL"), 0)
-        self.assertEqual(report.count("WARN"), 1)
-        self.assertIn("범위 미선택", report.rows[0]["detail"])
-        self.assertIn("전체 구축 참고", report.rows[0]["detail"])
-
-    def test_partial_scope_reports_unmeasured_storage_as_warning(self):
-        for free in (1e9, 1000e9):
-            with self.subTest(free=free):
-                report = self.report_for({"full": False}, free=free)
-                self.assertEqual(report.count("WARN"), 1)
-                self.assertIn("부분 범위", report.rows[0]["detail"])
+    def test_non_full_scopes_only_show_observed_disk_space_and_budget_guidance(self):
+        for scope, smoke, label in (
+            (None, False, "범위 미선택"),
+            ({"full": False, "build_mode": "bounded"}, False, "부분 범위"),
+            ({"full": False, "build_mode": "full", "wgs": ["RAN1"]}, False, "부분 범위"),
+            ({"full": True}, True, "대표 입력 소량 검증"),
+        ):
+            for docker_free in (None, 1000e9):
+                with self.subTest(scope=scope, smoke=smoke, docker_free=docker_free):
+                    rows = self.report_for(scope, smoke=smoke, free=1e9, docker_free=docker_free).rows
+                    self.assertEqual(len(rows), 1 if docker_free is None else 2)
+                    for row, available in zip(rows, (1, 1000)):
+                        self.assertEqual(row["status"], "WARN")
+                        detail = row["detail"]
+                        self.assertIn(f"가용 디스크 {available} GB", detail)
+                        self.assertIn(label, detail)
+                        self.assertIn("최대 사용량은 미측정", detail)
+                        self.assertIn("예산", detail)
+                        self.assertIn("RAM", detail)
+                        self.assertNotRegex(detail, r"전체 구축|전체 WG|\b(539|469|70) GB")
 
     def test_explicit_full_scope_still_fails_when_storage_is_insufficient(self):
-        self.assertEqual(self.report_for({"full": True}).count("FAIL"), 1)
-        self.assertEqual(self.report_for({"full": True}, free=1000e9).count("OK"), 1)
+        self.assertEqual(self.report_for({"full": True}, free=539e9 - 1).count("FAIL"), 1)
+        self.assertEqual(self.report_for({"full": True}, free=539e9).count("OK"), 1)
+
+    def test_full_scope_checks_each_filesystem_against_its_historical_disk_usage(self):
+        rows = self.report_for({"full": True}, free=469e9, docker_free=69e9).rows
+        self.assertEqual([row["status"] for row in rows], ["OK", "FAIL"])
+        for row, baseline in zip(rows, (469, 70)):
+            self.assertIn(f"사전 점검 기준 {baseline} GB", row["detail"])
+            self.assertIn("과거", row["detail"])
+            self.assertIn("최대 사용량은 미측정", row["detail"])
+            self.assertIn("RAM", row["detail"])
+
+    def test_inaccessible_docker_storage_only_adds_a_disk_baseline_for_full_scope(self):
+        partial = self.report_for({"full": False}, missing_docker=True)
+        self.assertEqual(partial.count("FAIL"), 0)
+        self.assertIn("별도로 확인", partial.rows[0]["detail"])
+        self.assertNotRegex(str(partial.rows), r"더한다|\b(539|469|70) GB")
+        full = self.report_for({"full": True}, missing_docker=True)
+        self.assertEqual(full.count("FAIL"), 1)
+        self.assertIn("사전 점검 기준 539 GB", full.rows[-1]["detail"])
 
     def test_smoke_storage_check_overrides_a_saved_full_scope(self):
         for scope in (None, {"full": True}, {"full": False}):
@@ -1244,7 +1278,7 @@ class DiskSpaceTests(unittest.TestCase):
                  patch.object(doctor.shutil, "disk_usage", return_value=SimpleNamespace(free=100e9)):
                 doctor.check_disk(report)
             self.assertEqual(report.count("FAIL"), 1)
-            self.assertIn(f"필요 {sum(doctor.FOOTPRINT_GB.values())} GB", report.rows[0]["detail"])
+            self.assertIn(f"사전 점검 기준 {sum(doctor.FOOTPRINT_GB.values())} GB", report.rows[0]["detail"])
 
 
 if __name__ == "__main__":

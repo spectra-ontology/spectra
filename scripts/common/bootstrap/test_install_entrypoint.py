@@ -362,6 +362,58 @@ class InstallEntryTests(unittest.TestCase):
                     self.assertFalse((self.root / '.env').exists())
         self.assertEqual({path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}, before)
 
+    def test_personal_pc_starts_with_cpu_and_prompts_for_the_meeting_list(self):
+        self.use_real_preview()
+        args = ['--target', 'pc', '--preview', '--build-mode', 'bounded', '--scope', 'RAN1',
+                '--data-kind', 'tdoc', '--meeting', 'RAN1:TSGR1_110']
+        for profile, extra in [('cpu', []), ('gpu', ['--profile', 'gpu'])]:
+            result = self.run_install(*args, *extra)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual((report['target'], report['profile']), ('pc', profile))
+            self.assertEqual(report['selection']['counts']['meeting_folders'], 1)
+            self.assertIn('--until bounded.meetings.urls', report['next'])
+            self.assertIn('수신량은 미측정', report['next'])
+            self.assertIsNone(report['estimate']['peak_memory_bytes'])
+        self.assertFalse((self.root / 'logs').exists())
+
+    def test_server_needs_an_explicit_device_and_positive_allocations_before_setup(self):
+        for extra in (['--target', 'desktop'], ['--target', 'pc', '--target', 'server'],
+                      ['--target', 'server', '--max-new-gb', '20', '--min-memory-gb', '2'],
+                      ['--target', 'server', '--profile', 'cpu'],
+                      ['--target', 'server', '--profile', 'cpu', '--max-new-gb', '0', '--min-memory-gb', '2'],
+                      ['--target', 'server', '--profile', 'gpu', '--max-new-gb', '20', '--min-memory-gb', '0']):
+            with self.subTest(extra=extra):
+                result = self.run_install('--smoke', '--preview', *extra)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn('--target', result.stderr)
+        self.assertEqual(self.events(), [])
+        self.assertFalse((self.root / 'logs').exists())
+
+    def test_server_preview_uses_allocated_device_and_enforces_available_ram(self):
+        self.use_real_preview()
+        for memory, code in [('0.1', 0), ('9000000000', 2)]:
+            result = self.run_install('--target', 'server', '--profile', 'gpu', '--max-new-gb', '20',
+                                      '--min-memory-gb', memory, '--preview', '--build-mode', 'bounded',
+                                      '--scope', 'RAN1', '--data-kind', 'TS', '--spec', 'RAN1:38.214',
+                                      '--release', '18')
+            self.assertEqual(result.returncode, code, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual((report['target'], report['profile']), ('server', 'gpu'))
+            self.assertEqual(report['policy']['maximum_new_bytes'], 20_000_000_000)
+            self.assertEqual(report['selection']['counts']['spec_release_pairs'], 1)
+            self.assertEqual((report['writes'], report['network']), (0, 0))
+        self.assertFalse((self.root / 'logs').exists())
+
+    def test_server_checks_docker_before_work_packages(self):
+        self.env['INSTALL_FIXTURE_DOCKER_ERROR'] = 'permission denied while connecting to docker.sock'
+        result = self.run_install('--target', 'server', '--profile', 'cpu', '--max-new-gb', '20',
+                                  '--min-memory-gb', '2', '--build-mode', 'bounded', '--scope', 'RAN1',
+                                  '--data-kind', 'TS', '--spec', 'RAN1:38.214', '--release', '18')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('id -nG', result.stderr)
+        self.assertFalse((self.here / '.venv-cpu').exists())
+
     def test_real_bounded_preview_reports_only_declared_counts_without_preparation(self):
         self.use_real_preview()
         result = self.run_install('--preview', '--profile', 'cpu', '--build-mode', 'bounded',
@@ -393,6 +445,8 @@ class InstallEntryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual(report['selection']['mode'], 'full')
+        self.assertTrue(report['selection']['work_started'])
+        self.assertIn('run_bootstrap.py --status', report['next'])
         self.assertNotIn('build_mode', report['selection'])
         for args in [('--scope', 'RAN1:110'), ('--scope', 'RAN1', '--build-mode', 'full')]:
             with self.subTest(args=args):
@@ -515,7 +569,7 @@ class InstallEntryTests(unittest.TestCase):
         self.env['SPECTRA_AGENT_MODEL'] = 'private-company-model'
         self.env['SPECTRA_PYTHON_DOWNLOAD_MODE'] = 'bounded'
         self.env['SPECTRA_WHEEL_DOWNLOAD_MODE'] = 'full'
-        args = ['--plan', '--profile', 'cpu', '--scope', 'RAN1', '--build-mode', 'bounded',
+        args = ['--plan', '--target', 'server', '--profile', 'cpu', '--scope', 'RAN1', '--build-mode', 'bounded',
                 '--data-kind', 'TS', '--spec', 'RAN1:38.214', '--release', '18',
                 '--agent', 'codex', '--min-free-gb', '5', '--max-new-gb', '20', '--min-memory-gb', '2.5',
                 '--until', 'bounded.ts.cq']

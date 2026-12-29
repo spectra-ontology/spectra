@@ -126,7 +126,7 @@ def select_profile(profile: str | None = None, *, bootstrap_directory: Path | No
     if existing:
         name, path = existing[0]
         return environment_profile(path) or name
-    return "gpu"
+    return "cpu" if environ.get("SPECTRA_INSTALL_TARGET") == "pc" else "gpu"
 
 
 def check_cpu_compatibility() -> None:

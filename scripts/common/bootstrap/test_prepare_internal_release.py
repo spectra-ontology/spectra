@@ -1614,6 +1614,8 @@ for call in (lambda: qualify_producer_chunks(chunks, "RAN1", "38.211", "Rel19", 
                 self.assertEqual(words.count('--preview'), 1)
                 args, limits = preview_install.parser().parse_known_args([word for word in words[3:] if word != '--preview'])
                 self.assertEqual(args.profile, 'cpu')
+                self.assertEqual(limits[:2], ['--target', 'pc'])
+                limits = limits[2:]
                 self.assertEqual(len(limits), 6)
                 resources = dict(zip(limits[::2], limits[1::2]))
                 self.assertEqual(set(resources), {'--min-free-gb', '--max-new-gb', '--min-memory-gb'})
@@ -1677,7 +1679,10 @@ for call in (lambda: qualify_producer_chunks(chunks, "RAN1", "38.211", "Rel19", 
         self.assertIn('삼성전자의 지원을 받아 개발', korean)
         english_blocks = readme_shell_blocks(english)
         self.assertEqual(english_blocks[0],
-                         'PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --smoke --profile cpu --preview')
+                         'PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --smoke --profile cpu --preview')
+        for readme in (english, korean):
+            self.assertIn('--target server', readme)
+            self.assertIn('internal_agent_workflow.md#after-smoke', readme)
         self.assertEqual(english_blocks, readme_shell_blocks(korean))
         self.assertIn(release.REPOSITORY_README_ASSET, release.MARKDOWN_LINK.findall(english))
         english_doc_links = [target for target in release.MARKDOWN_LINK.findall(english)
@@ -1740,7 +1745,11 @@ for call in (lambda: qualify_producer_chunks(chunks, "RAN1", "38.211", "Rel19", 
             "docs/common/process/internal_agent_workflow.md"), 1)
         self.assertEqual(readme, release.generated_files({'files': []})['README.ko.md'])
         self.assertEqual(len(readme_shell_blocks(readme)), 3)
-        self.assertIn('--preview --profile cpu --build-mode bounded', readme)
+        for block in readme_shell_blocks(readme)[1:]:
+            words = shlex.split(block.replace('\\\n', ''))
+            self.assertIn('--preview', words)
+            for flag, value in (('--target', 'pc'), ('--profile', 'cpu'), ('--build-mode', 'bounded')):
+                self.assertEqual(words[words.index(flag) + 1], value)
         index = (out / "docs/README.md").read_text()
         for name in ("internal_update_guide", "internal_backup_guide", "internal_embedding_guide"):
             self.assertIn(f"common/process/{name}.md", index)

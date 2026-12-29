@@ -91,8 +91,8 @@ Git으로 전달할 때는 별도 사본에 배포 이력을 만들고
 
 수신 환경에 맞춰 Windows의 WSL2 Ubuntu 또는 Linux Ubuntu에서 Docker를 준비합니다.
 별도 설치 사본의 루트에서 [설치 안내 5.1절](internal_install_guide.md#51-대표-자료로-소량-구축을-검증한다)의
-미리보기·계획·실행 명령을 순서대로 사용합니다. 현재 PC에 맞춘 같은 자원 한도를 세 명령에
-전달합니다. 승인된 Claude Code·Codex 대화나 사용자 터미널에서 진행할 수 있습니다.
+미리보기·계획·실행 명령을 순서대로 사용합니다. 세 명령에서 [실행 위치](internal_install_guide.md#installation-target),
+프로필과 자원 한도를 유지합니다. 서버에서는 운영자가 배정한 독립 환경에서 실행합니다.
 
 처음 받는 사람의 설치를 확인할 때는 첫 `install.sh` 호출 전에 새 코드 사본에 가상환경이 아직
 생성되지 않았는지 확인하고, 패키지 다운로드·모델 캐시를 빈 전용 경로로 설정합니다.
@@ -119,8 +119,8 @@ CPU용 `wheels-cpu/`, GPU용 `wheels/`입니다. 패키지 다운로드 모드 `
 - `steps[].evidence`가 있는 단계의 수행 범위와 `full_cq` 판정(해당 시). `component_only`는 개별 구성요소 검증입니다.
 - `namespace.daemon_id`, `created_services`의 컨테이너·볼륨과 `source_only_work_root`.
 
-`status`가 `PASS`이면 `source_only_work_root`로 이동해 [사용자 매뉴얼](internal_user_manual.md)의
-명령을 실행합니다. `$PY`는 최초 설치 가상환경의 Python 절대 경로를 유지합니다.
+`status`가 `PASS`이면 `next_action`을 확인하고 `source_only_work_root`에서
+[첫 질문](internal_user_manual.md#first-question)을 확인합니다. `$PY`는 최초 설치 가상환경의 Python 절대 경로를 유지합니다.
 
 배포 커밋 또는 manifest SHA, OS·Python, 설치 전 가상환경·캐시 상태, 실제 패키지·원문·모델 수신, Docker
 daemon ID와 빈 DB 확인, 실행 명령·종료 코드를 함께 기록합니다. 별도 CLI를 함께 점검하는 경우에는
@@ -157,6 +157,10 @@ daemon ID와 빈 DB 확인, 실행 명령·종료 코드를 함께 기록합니�
 모델 수신 성공 후 이전 전송의 임시 파일을 정리하는 보완은 같은 새 Python 환경에서
 [다운로더 회귀 검사](../../../scripts/common/bootstrap/test_download_pinned_model.py) 18개로
 별도 확인했습니다. 실패·중단 때의 재개 파일과 다른 모델·잠금 파일은 보존합니다.
+
+<a id="bounded-cpu-example"></a>
+
+### CPU로 규격 한 판본을 구축한 사례
 
 CPU 전용 프로필은 별도의 Python 3.10.12 새 가상환경·빈 패키지 캐시에서 검증했습니다.
 76개 휠 337,614,717바이트를 받아 고정 패키지 28개와 의존성을 설치했으며,

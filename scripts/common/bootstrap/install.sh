@@ -21,18 +21,22 @@
 # 중단 후 같은 명령을 다시 실행하면 1~5를 다시 확인하고, 6은 완료한 단계를 건너뛰어 재개한다.
 #
 # 사용:
+#   --target pc      개인 PC에서 처음 설치할 때 CPU를 쓴다. 기존 환경 또는 --profile 선택이 우선한다.
+#   --target server  격리된 서버에서 직접 실행한다. 장치와 디스크 증가 한도·가용 RAM 하한을 명시한다.
+#      예: --target server --profile gpu --max-new-gb 40 --min-memory-gb 4
+#      두 환경 모두 자료 범위는 별도로 선택한다. --preview에서 확인한 옵션을 계획·실행에도 유지한다.
 #   bash scripts/common/bootstrap/install.sh --smoke                 # 소량 자료로 통합 검증
 #   bash scripts/common/bootstrap/install.sh --smoke --plan          # 통합 검증 입력·실행 계획
 #   bash scripts/common/bootstrap/install.sh --smoke --allow-cpu     # GPU 없이 소량 통합 검증
 #   bash scripts/common/bootstrap/install.sh --profile cpu --smoke   # CPU 패키지·장치로 소량 검증
 #   bash scripts/common/bootstrap/install.sh --profile cpu --build-mode bounded --scope RAN1 --data-kind TS --spec RAN1:38.214 --release 18 --plan
-#   bash scripts/common/bootstrap/install.sh --profile cpu --build-mode bounded --scope RAN1:120-121 --data-kind tdoc --plan
+#   bash scripts/common/bootstrap/install.sh --target pc --profile cpu --build-mode bounded --scope RAN1:120-121 --data-kind tdoc --until bounded.meetings.urls --plan
 #      선택 회의의 TDoc·Phase-1 그래프·Phase-6 본문과 벡터만 구축한다.
 #      같은 번호의 bis·전자회의도 포함한다. 정확한 폴더는 --meeting WG:폴더로 지정한다.
 #      CPU 환경을 별도로 준비한다. --profile gpu는 기존 GPU 환경을 고른다.
-#      프로필 생략 시 활성/단독 기존 환경을 재사용하고, 새 설치는 GPU를 기본으로 한다.
+#      대상과 프로필을 모두 생략하면 활성/단독 기존 환경을 재사용하고, 새 설치는 GPU를 기본으로 한다.
 #   --until 단계 는 업무 구축을 해당 단계까지 실행한다. 준비·모델·자원 점검은 같은 순서로 수행한다.
-#      회의 원문 수신 전 목록만 확인하려면 --until bounded.meetings.urls 를 지정한다.
+#      첫 TDoc 구축은 --until bounded.meetings.urls 로 목록까지 실행하고 파일 수와 디스크 여유를 확인한다.
 #      실패한 단계의 --retry-step은 기존 --until을 유지한다. 성공 후 두 옵션을 빼면 후속 단계를 실행한다.
 #   bash scripts/common/bootstrap/install.sh                          # 저장된 같은 범위 재개
 #   bash scripts/common/bootstrap/install.sh --build-mode full --scope RAN1 # RAN1의 전체 구축 경로
@@ -76,6 +80,7 @@ allow_open=0
 retry_args=()
 agent=""
 profile=""
+target=""
 minimum_free_gb=""
 maximum_new_gb=""
 minimum_memory_gb=""
@@ -108,6 +113,9 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] && [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo "--until 뒤에 비어 있지 않은 단계 이름이 필요하다" >&2; exit 2; }
       until="$2"; shift 2 ;;
     --allow-cpu) allow_cpu=1; shift ;;
+    --target)
+      [ -z "$target" ] && [ $# -ge 2 ] && [[ "$2" = pc || "$2" = server ]] || { echo "--target pc 또는 --target server를 한 번만 지정하세요." >&2; exit 2; }
+      target="$2"; shift 2 ;;
     --profile)
       [ $# -ge 2 ] && [[ "$2" = cpu || "$2" = gpu ]] || { echo "--profile cpu 또는 --profile gpu를 지정한다" >&2; exit 2; }
       profile="$2"; shift 2 ;;
@@ -162,6 +170,12 @@ if [ -n "$minimum_memory_gb" ]; then
   export SPECTRA_MIN_AVAILABLE_MEMORY_BYTES
 fi
 export SPECTRA_MIN_AVAILABLE_MEMORY_BYTES="${SPECTRA_MIN_AVAILABLE_MEMORY_BYTES:-2147483648}"
+export SPECTRA_INSTALL_TARGET="$target"
+if [ "$target" = server ] && { [ -z "$profile" ] || [ -z "$maximum_new_gb" ] || [ -z "$minimum_memory_gb" ] ||
+    [ "${SPECTRA_MAX_NEW_BYTES:-0}" = 0 ] || [ "$SPECTRA_MIN_AVAILABLE_MEMORY_BYTES" = 0 ]; }; then
+  echo "--target server에는 --profile cpu|gpu, 디스크 증가 한도 --max-new-gb, 남겨 둘 가용 RAM --min-memory-gb가 필요합니다. 두 값 모두 0보다 크게 지정하세요." >&2
+  exit 2
+fi
 
 if [ "$smoke" = 1 ] && { [ ${#scope_args[@]} -ne 0 ] || [ "$allow_open" = 1 ] || [ ${#retry_args[@]} -ne 0 ]; }; then
   echo "--smoke는 고정한 소량 입력을 사용한다. --scope·--meeting·--exclude-meeting·--min-company-tdocs·--allow-open·--retry-step은 업무용 범위 구축에 사용한다." >&2
@@ -266,6 +280,10 @@ PY
 
 step() { printf '\n== %s\n' "$*"; }
 
+case "$target" in
+  pc) echo "개인 PC ($profile) · 첫 질문에 필요한 범위를 확인하세요. 소량 검증 후에도 전체 구축은 선택 사항입니다." ;;
+  server) echo "서버 ($profile) · 디스크 증가 한도 ${maximum_new_gb} GB · 가용 RAM 하한 ${minimum_memory_gb} GB. 이 서버의 전용 작업 폴더와 Docker 환경을 확인하세요." ;;
+esac
 step "1. 파이썬"
 if [ "$smoke" = 1 ]; then
   printf '%s\n' "$smoke_python"
@@ -294,7 +312,7 @@ guarded() {
     --run-key "${mode}-${profile}" --monitor-command "$@"
 }
 
-if [ "$smoke" = 1 ] && [ "$plan" = 0 ]; then
+if [ "$plan" = 0 ] && { [ "$smoke" = 1 ] || [ "$target" = server ]; }; then
   # 패키지·모델 준비 전에 현재 세션의 daemon 접근 권한을 확인한다.
   "$PYTHON" - "$HERE" <<'PY_DOCKER'
 import sys

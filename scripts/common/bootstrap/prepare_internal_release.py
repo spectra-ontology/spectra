@@ -1006,17 +1006,25 @@ its own databases.
 Get the code from the [public SPECTRA repository](https://github.com/spectra-ontology/spectra).
 For a company-managed Git copy, use the URL your deployment owner provides.
 
-1. **Pick a question and a machine.** On a personal PC, leave RAM and disk space
-   for your other work and start with one source selection. On a shared server,
-   confirm your allocation and an isolated database environment with the
-   operator. The [installation guide](docs/en/common/process/internal_install_guide.md#2-prepare-windows-and-ubuntu)
+**Already passed the smoke test?** Open the [first question guide](docs/en/common/process/internal_agent_workflow.md#after-smoke)
+or paste this into Claude Code or Codex.
+
+> The smoke test passed. Check whether the current data can answer [my first question] and, if I need more sources, help me choose what to include in my database and set resource limits before building it.
+
+| Where you run the installer | How to start |
+|---|---|
+| Personal PC | Use `--target pc`. A fresh installation defaults to CPU. Choose one specification release or one meeting for your first work database. |
+| Allocated server | Run `--target server` in an isolated environment **on the server**. [Set the device, disk growth limit and available RAM floor](docs/en/common/process/internal_install_guide.md#installation-target) with the operator. |
+
+1. **Pick a question and a machine.** The examples below use a personal PC.
+   The [installation guide](docs/en/common/process/internal_install_guide.md#2-prepare-windows-and-ubuntu)
    covers Windows with WSL2 and Docker, as well as Ubuntu directly.
 2. **Preview and verify a fixed sample.** From the repository root in Bash, run
    this preview to check the distribution and see the planned scope without
    writing files or making network requests.
 
    ```bash
-   PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --smoke --profile cpu --preview
+   PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --smoke --profile cpu --preview
    ```
 
    Follow the [smoke test procedure](docs/en/common/process/internal_install_guide.md#51-verify-a-small-build-with-representative-data)
@@ -1029,10 +1037,10 @@ For a company-managed Git copy, use the URL your deployment owner provides.
    [smoke handoff commands](docs/en/common/process/internal_install_guide.md#51-verify-a-small-build-with-representative-data)
    to set the working directory and use the original installation's Python path.
 
-3. **Build just what you need.** Select one specification and release, one
-   meeting folder, or one of the other supported inputs below. Review the
-   scope and resource limits before building, then expand once the results
-   answer your first question.
+3. **Build only what your question needs.** A bounded build gives you a working
+   graph and vector index. In a [CPU test](docs/en/common/process/internal_deployment_readiness.md#bounded-cpu-example),
+   a single TS 38.201 Release 18 produced 28 graph sections and 21 vector chunks.
+   Measure disk use, RAM and time on your own selection before expanding it.
 
 For a bounded build, `--preview` checks your scope and resource settings. `--plan`
 prepares the virtual environment, packages, and initial inputs. It writes files
@@ -1087,7 +1095,7 @@ This preview selects just **RAN1 TS 38.214 Release 18**.
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --preview --profile cpu --build-mode bounded --scope RAN1 \
+  --preview --target pc --profile cpu --build-mode bounded --scope RAN1 \
   --data-kind TS --spec RAN1:38.214 --release 18 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
@@ -1097,13 +1105,18 @@ To analyze meeting contributions, this preview selects one exact meeting folder,
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --preview --profile cpu --build-mode bounded --scope RAN1 \
+  --preview --target pc --profile cpu --build-mode bounded --scope RAN1 \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
+One meeting can contain thousands of contributions. For a first TDoc build,
+[stop at the file list](docs/en/common/process/internal_install_guide.md#bounded-tdocs)
+with `--until bounded.meetings.urls` and review the count before downloading the documents.
+For decisions alone, [select the final report](docs/en/common/process/internal_install_guide.md#bounded-reports).
+
 Set the example resource limits to suit your machine. `--min-memory-gb`
-specifies RAM to leave available, rather than a cap on process memory. See the
+specifies how much RAM to leave available. See the
 [examples by source type](docs/en/common/process/internal_install_guide.md#bounded-examples)
 for electronic and bis meeting folders and the commands to prepare and run
 a build. Bounded TDoc, meeting-report, CR, and email builds each run separately
@@ -1219,12 +1232,19 @@ SPECTRA는 삼성전자의 지원을 받아 개발되었습니다.
 소스는 [SPECTRA 공개 저장소](https://github.com/spectra-ontology/spectra)에서 받습니다.
 회사에서 별도 Git 저장소를 운영한다면 배포 담당자가 안내한 주소를 사용하세요.
 
+**소량 검증을 마쳤다면** [첫 질문 안내](docs/common/process/internal_agent_workflow.md#after-smoke)를
+따르거나 아래 문장에서 질문만 바꿔 Claude Code 또는 Codex에 입력하세요.
+
+> 소량 검증을 마쳤어요. [첫 질문]에 지금 자료로 답할 수 있는지 확인하고, 자료가 더 필요하면 업무용 DB에 넣을 자료와 자원 한도를 저와 먼저 정해 주세요.
+
+| 실행 위치 | 시작 방법 |
+|---|---|
+| 개인 PC | `--target pc`를 선택합니다. 새 설치의 기본값은 CPU입니다. 첫 업무용 DB는 규격 한 판본이나 회의 한 건으로 시작합니다. |
+| 할당받은 서버 | **서버 안의 독립 환경**에서 `--target server`로 실행합니다. 운영자와 [장치·디스크 증가 한도·가용 RAM 하한](docs/common/process/internal_install_guide.md#installation-target)을 정합니다. |
+
 1. **목표와 실행 환경을 정하고 소스를 받습니다.** 첫 질문이나 보고서 한 건을 정하고,
-   [개인 PC/서버 분기](docs/common/process/internal_agent_workflow.md#installation-target)에서
-   관측한 자원과 실제 할당량, 이번 작업에 허용할 RAM·디스크·시간을 확인합니다.
-   [자원 예산을 정하는 방법](docs/common/process/internal_agent_workflow.md#resource-budget)을 따릅니다. **개인 PC**는 다른 업무와 함께 쓸 자원을
-   남기고 작은 범위부터 시작합니다. **서버**는 운영자와 할당 자원·독립 환경을 확인한 뒤 필요한
-   범위를 정합니다. 기본 예시는 Windows + WSL2 Ubuntu + Docker이며 Linux Ubuntu 직접 설치도
+   [이번 작업에 쓸 자원](docs/common/process/internal_agent_workflow.md#resource-budget)을 확인합니다.
+   아래 예시는 개인 PC 기준입니다. Windows + WSL2 Ubuntu + Docker와 Linux Ubuntu 직접 설치를
    안내합니다. [소스 받기](docs/common/process/internal_install_guide.md#3-전달-파일을-받고-저장소-루트로-이동)와
    [환경 준비](docs/common/process/internal_install_guide.md#2-windows와-ubuntu-준비)를 따르고,
    CPU/GPU에 맞는 설치 프로필을 고릅니다. `sudo`가 필요한 준비는 사용자 또는 운영자가 실행하고,
@@ -1234,7 +1254,7 @@ SPECTRA는 삼성전자의 지원을 받아 개발되었습니다.
    저장소 루트의 Bash에서 다음 명령을 실행합니다. 이 명령은 파일을 쓰거나 네트워크에 접속하지 않습니다.
 
    ```bash
-   PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --smoke --profile cpu --preview
+   PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --smoke --profile cpu --preview
    ```
 
    [설치 안내 5.1절](docs/common/process/internal_install_guide.md#51-대표-자료로-소량-구축을-검증한다)의
@@ -1247,7 +1267,9 @@ SPECTRA는 삼성전자의 지원을 받아 개발되었습니다.
    검증 DB에 맞는 `.env`와 최초 설치 가상환경의 `PY`를 사용하는 전환 절차는
    [설치 안내 5.1절](docs/common/process/internal_install_guide.md#51-대표-자료로-소량-구축을-검증한다)에 있습니다.
 
-3. **업무 자료를 구축하고 필요한 기능을 확장합니다.** 현재 자료로 가능한 업무부터 시작하고,
+3. **질문에 필요한 자료만으로 업무용 DB를 만듭니다.** [CPU 검증 사례](docs/common/process/internal_deployment_readiness.md#bounded-cpu-example)에서는
+   TS 38.201 Release 18 한 건으로 그래프에 절 28개, 벡터 DB에 청크 21개를 적재했습니다.
+   자신의 범위로 디스크 사용량·RAM·처리 시간을 확인하고,
    추가 자료는 아래 [자료·범위 선택](#어떤-자료와-범위를-선택하나요)에서 고릅니다. RAN1~5의
    TS/TR 규격·Release, 회의의 TDoc·최종 회의록, CR 팩 또는 메일 메시지 중 필요한 자료와 자원 한도를 정한 뒤
    **별도 빈 DB 환경에 최초 구축**합니다. 결과를 확인하며 다음 자료와 자신의 분석 기능을 계획합니다.
@@ -1315,7 +1337,7 @@ Release 18 한 규격을 선택하는 예시입니다.
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \\
-  --preview --profile cpu --build-mode bounded --scope RAN1 \\
+  --preview --target pc --profile cpu --build-mode bounded --scope RAN1 \\
   --data-kind TS --spec RAN1:38.214 --release 18 \\
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
@@ -1325,11 +1347,13 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \\
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \\
-  --preview --profile cpu --build-mode bounded --scope RAN1 \\
+  --preview --target pc --profile cpu --build-mode bounded --scope RAN1 \\
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \\
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
+첫 기고문 구축은 [목록 확인 절차](docs/common/process/internal_install_guide.md#bounded-tdocs)에 따라
+`--until bounded.meetings.urls`로 파일 목록까지만 실행합니다. 건수와 디스크 여유를 확인한 뒤 본문을 받습니다.
 **회의 결정만 확인**하려면 [최종 회의록 선택 예시](docs/common/process/internal_install_guide.md#bounded-reports)의
 `--data-kind meetings` 경로를 사용합니다.
 
@@ -1536,15 +1560,21 @@ Claude Code·Codex의 공통 규칙입니다. 작업 동선은
 **0.0** 문제를 문구·정의·새 측정으로 분류해 원인을 수정하고, 해당 규칙의 검사와 같은 유형의 결함도 확인합니다.
 **0.1** 정확성과 실제 측정 근거를 우선하고 다른 에이전트의 보고도 실행 증거로 대조합니다.
 **0.2** 통독·전수 점검으로 기록한 범위는 실제 읽고 검사한 범위와 일치해야 합니다.
-**0.4** 먼저 첫 결과·자료 유형·규격과 Release 또는 회의·기간·자원 한도를 확인합니다.
-개인 PC/서버와 전용/공유 여부를 먼저 묻고 실제 메모리·디스크·CPU/GPU·기존 서비스를 확인합니다.
-관측값, Windows·WSL·Docker·서버의 실제 할당량, 사용자가 허용할 RAM·디스크 증가량·시간을
-구분합니다. 모르는 값은 확인하고 지원되는 최소 입력으로 시작합니다. 자원 예산의 정본은
-[시작 안내](docs/common/process/internal_agent_workflow.md#resource-budget)입니다.
-개인 PC는 작은 업무 범위와 순차 실행을 우선하며, 서버는 운영자와 할당 자원·포트·저장소·독립 환경을
-확인합니다. 서버라는 이유로 전체 WG를 선택하지 않으며 CPU/GPU용 프로필은 별도로 정합니다.
-WG는 관심 분야이며 전체 다운로드 요청과 구분합니다. 실제 받을 자료를 확정하기 전에는 업무 수집을
-시작하지 않습니다. 지원되는 작은 업무 구축부터 제안하고, 미지원 소량 범위를 전체 WG로 자동 확대하지 않습니다.
+**0.4** 업무용 DB의 범위는 첫 질문이나 보고서 한 건으로 정합니다. 소량 검증 후에는
+`result.json`의 `PASS`와 `source_only_work_root`를 확인하고 현재 자료를 먼저 살핍니다.
+첫 결과가 미정이면 무엇을 확인할지 한 가지만 묻습니다. 현재 자료로 충분하면 바로 활용합니다.
+더 필요하면 선택한 원문으로 실제 지식 그래프와 벡터 DB를 만드는 **업무용 선택 구축**
+(`--build-mode bounded`)을 먼저 제안합니다. WG는 관심 분야입니다. 전체 WG 수집은 사용자가
+그 범위를 명시적으로 선택할 때만 진행합니다. 지원하지 않는 범위는 축소하거나 필요한 개발을 검토합니다.
+
+수집 전에 자료 유형과 규격·Release 또는 회의·기간 등 실제 입력과 [자원 예산](docs/common/process/internal_agent_workflow.md#resource-budget)을
+확정합니다. 개인 PC/서버와 전용/공유 여부를 확인하고 메모리·디스크·CPU/GPU·기존 서비스를 점검합니다.
+관측값, Windows·WSL·Docker·서버의 실제 할당량, 허용한 RAM·디스크 증가량·시간을 구분합니다.
+건수에는 단위와 출처를 붙이고, 용량과 시간의 미측정 값은 그대로 알립니다. 과거 전체 구축량이나
+smoke 속도로 이번 작업을 예측하지 않습니다. 남은 시간은 현재 단계에서 실측한 처리량에 근거한
+해당 단계의 추정치만 안내합니다. 개인 PC는 작은 범위를 순차 실행하고, 서버는 운영자와 할당 자원·
+포트·저장소·독립 환경을 확인합니다. CPU/GPU용 프로필은 별도로 정합니다.
+
 현재 제한 업무 구축은 RAN1~5의 선택 TS/TR과 규격별 Release, RAN1~5의 선택 회의 TDoc·최종 회의록,
 공식 CR 팩의 WG·Release 또는 정확한 메일 메시지를 지원합니다.
 TS/TR은 여러 WG·자료 종류를 함께 고르고 WG·자료 종류·규격마다 Release 한 개를 정합니다.
@@ -1583,13 +1613,18 @@ Desktop/Engine 선택, Linux Ubuntu Engine 또는 운영자가 준비한 연결�
 접근 확인은 설치 안내 2.2절을 따릅니다.
 첫 설치는 받은 사내 배포본 폴더에서 시작합니다. Git에서 받을 때는 별도 지정이 있으면
 그 브랜치·태그를, 없으면 기본 브랜치를 사용합니다.
+`install.sh`에서 [실행 환경](docs/common/process/internal_agent_workflow.md#installation-target)을 지정할 수 있습니다.
+`--target`을 생략하면 기존 동작을 유지합니다. `--target pc`는 명시한 `--profile`이나
+기존 프로필을 따르고, 새 설치에서 지정이 없으면 CPU를 사용합니다. `--target server`는
+서버의 독립 환경에서 직접 실행합니다. 이때 미리보기부터 `--profile cpu` 또는 `--profile gpu`를 명시하고
+`--max-new-gb`와 `--min-memory-gb`에 각각 0보다 큰 값을 지정합니다. `--min-free-gb`는 선택 사항입니다.
 `install.sh --smoke --preview`가 배포 파일을 자동으로 검사하며, 통과하면 같은 폴더에서
 소량 검증을 이어갑니다. 파일 불일치가 나면 [설치 안내 3.3절](docs/common/process/internal_install_guide.md#release-source-check)에
 따라 기존 작업을 보존하고 배포본을 새 폴더에 받습니다.
 `docker`는 보조 그룹으로 적용하고 계정의 기본 주 GID를 유지합니다. `sg`·`newgrp docker` 아래에서 설치·구축하거나 에이전트를 시작하지 않습니다.
-설치 전에는 선택 범위와 `--profile cpu|gpu`를 정해 `install.sh --preview`로 조회합니다.
+설치 전에는 `install.sh --preview`로 선택 범위와 프로필을 확인합니다.
 목적별 완성된 명령과 성공·실패 시 다음 행동은 [명령 실행과 결과 확인](docs/common/process/internal_agent_workflow.md#command-checks)을 따릅니다.
-명령 자체의 종료 코드와 미리보기 JSON 전체를 확인한 뒤 같은 프로필·범위·자원 값으로 다음 단계를 진행합니다.
+명령 자체의 종료 코드와 미리보기 JSON 전체를 확인한 뒤 선택한 실행 환경·프로필·범위·자원 옵션을 준비와 실행까지 유지합니다.
 `--preview`는 읽기 전용이며, `--plan`은 가상환경·패키지·초기 입력을 준비하고 네트워크를 사용합니다.
 CPU는 공식 CPU torch와 `.venv-cpu`, GPU는 `.venv`를 사용하며 기존 환경의 프로필 신원을 대조합니다.
 작은 업무 범위의 `--build-mode bounded`는 RAN1~5의 TS/TR·TDoc·최종 회의록·CR·이메일을

@@ -93,8 +93,54 @@ class SmokeTests(unittest.TestCase):
                 self.assertEqual(child_rest, [expected_rest])
                 receipt = json.loads((args.work_dir / 'result.json').read_text())
                 self.assertEqual(receipt['CUDA'], available)
+                self.assertNotIn('next_action', receipt)
                 self.assertEqual(os.environ['SPECTRA_GPU_REST'], '9.75')
                 cuda.assert_called_once_with()
+
+    def test_success_saves_the_first_question_handoff_after_integration(self):
+        with tempfile.TemporaryDirectory() as temporary, ExitStack() as stack:
+            work = Path(temporary) / 'smoke'
+            self.isolate_resources(stack)
+            def source_copy(_source, *, copy_to=None):
+                if copy_to is not None:
+                    copy_to.mkdir()
+                return {'files': 0}
+            doctor = types.SimpleNamespace(Report=lambda: types.SimpleNamespace(count=lambda _: 0),
+                                           check_model=lambda _: None)
+            torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: False))
+            stack.enter_context(patch.dict(sys.modules, {'doctor': doctor, 'torch': torch}))
+            stack.enter_context(patch.dict(os.environ, {'SPECTRA_INSTALL_TARGET': 'pc'}))
+            stack.enter_context(patch.object(sys, 'argv', ['run_smoke.py', '--execute', '--allow-cpu',
+                                                           '--work-dir', str(work)]))
+            stack.enter_context(patch.object(smoke.signal, 'signal'))
+            stack.enter_context(patch.object(smoke, 'check_namespace', return_value={
+                'neo4j_uri': 'bolt://fixture.invalid:7687', 'daemon_id': 'fixture'}))
+            stack.enter_context(patch.object(smoke, 'check_release_source', side_effect=source_copy))
+            stack.enter_context(patch.object(smoke, 'download', return_value={'sha256': 'fixture'}))
+            steps = smoke.execution_steps(smoke.manifest(smoke.DEFAULT_MANIFEST))
+            receipts = iter(self.completed_receipts(steps))
+            def child(_argv, **kwargs):
+                row = next(receipts)
+                if 'evidence' in row:
+                    kwargs['stdout'].write(json.dumps(row['evidence']).encode())
+                return types.SimpleNamespace(wait=lambda **kw: 0, returncode=0)
+            stack.enter_context(patch.object(smoke.subprocess, 'Popen', side_effect=child))
+            stack.enter_context(patch.object(smoke, 'inspect_created_service', return_value={}))
+            stack.enter_context(patch.dict(sys.modules, {
+                'requests': types.SimpleNamespace(get=lambda *a, **kw: types.SimpleNamespace(status_code=200))}))
+            stack.enter_context(patch.object(smoke, 'prepare_feature_scope', return_value={}))
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                self.assertEqual(smoke.main(), 0, stderr.getvalue())
+            receipt = json.loads((work / 'result.json').read_text())
+            self.assertEqual(json.loads(stdout.getvalue().splitlines()[-1]), receipt)
+            self.assertEqual(receipt['status'], 'PASS')
+            self.assertEqual(receipt['phase_coverage']['integration']['status'], 'PASS')
+            self.assertEqual(receipt['next_action']['target'], 'pc')
+            self.assertFalse(receipt['full_bootstrap_executed'])
+            for language in ('ko', 'en'):
+                self.assertIn(receipt['next_action'][language], stderr.getvalue())
+                self.assertIn('--build-mode bounded', receipt['next_action'][language])
 
     def test_execute_refuses_cpu_without_permission_before_creating_work(self):
         modules = {'doctor': types.SimpleNamespace(

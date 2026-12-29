@@ -10,17 +10,17 @@
 정합니다. Windows·WSL2 환경은 2.1절부터, Linux Ubuntu 직접 설치는 2.2절의 Ubuntu 도구·Engine
 준비부터 확인합니다. 공유 서버는 운영자가 OS·Python·Docker와 소스·데이터·DB·포트·저장소·권한의
 독립 환경을 먼저 할당합니다. 기존 서비스의 재기동은 운영자가 영향 범위를 확인한 경우에 수행합니다.
-서버를 선택해도 수집 범위나 CPU/GPU 프로필이 자동으로 정해지지는 않습니다.
+설치기의 [실행 위치와 자원 설정](#installation-target)은 수집할 자료와 별도로 정합니다.
 
-처음에는 **대표 자료로 구축·검색·갱신 흐름을 확인**합니다. 이후 업무에 필요한 자료를
-구축할 때는 WG·회의 범위를 정하고 별도의 빈 DB 환경에서 시작합니다. 아래 표에서
-현재 할 일에 맞는 절을 고르세요.
+처음에는 **대표 자료로 구축·검색·갱신 흐름을 확인**합니다. 이미 소량 검증을 통과했다면
+[첫 질문 한 건](internal_user_manual.md#first-question)을 현재 Claude Code 또는 Codex 대화에 보내세요.
+에이전트가 기존 자료를 확인하고, 필요한 자료가 더 있을 때만 별도 빈 DB에 업무용으로 구축합니다.
 
 | 현재 할 일 | 진행할 절 |
 |---|---|
 | Windows·WSL2·Docker와 다운로드 환경 준비 | 1~4절 |
 | 작은 입력으로 설치·KG·벡터 검색 연결 확인 | 5.1절 |
-| 실제 업무 자료의 WG·회의 범위 선택 | 5.2절 |
+| 첫 질문에 필요한 규격·Release 또는 회의 자료 선택 | 5.2절 |
 | 원문을 검토해 개인 입력 준비 | 5.3절. 해당 생성·적재 단계 전에 준비 |
 | E5(메일 질의 문맥·검수 단계)를 포함한 최초 구축 | 6절의 설치 준비 → 5.3절의 수집·검토 입력 → 7절의 실제 구축 순서 |
 | 업무 범위의 설치 준비 → 구축 → 완료 확인 | 6절 → 7절 → 9절 |
@@ -62,8 +62,8 @@
 설치 환경과 소량 구축의 점검 순서는
 [배포 점검 안내](internal_deployment_readiness.md#새-가상환경의-설치통합-검증)를 따릅니다.
 패키지·모델의 판본과 실제 검색 결과는 자신의 실행 기록으로 확인합니다.
-전체 구축의 소요 시간과 범위별 메모리·디스크 사용량은 선택한 범위에서 측정합니다.
-2.3절의 용량 표에는 현재까지 실측한 항목과 과거 개발 환경의 참고값을 구분해 두었습니다.
+2.3절에는 패키지와 모델의 실측 용량이 있습니다. 자료 처리 시간과 메모리·디스크 사용량은
+선택한 범위에서 측정합니다.
 
 ### 새 DB 환경을 준비한다
 
@@ -349,8 +349,7 @@ WSL Integration 또는 경로 B의 설치 계열에 맞는 패키지를 확인�
 |---|---|
 | Python | 검증 기준 3.10.12. 설치기의 기본 대상은 3.10이며 `PYTHON=python3.10`으로 선택합니다. 다른 판본을 시험할 때만 `ALLOW_UNTESTED_PYTHON=1`을 사용합니다. 3.10 미만은 실행하지 않습니다 |
 | GPU | CPU 임베딩과 RTX 5070 Ti 16 GiB의 GPU 임베딩을 실측했습니다. GPU 상태는 `nvidia-smi`와 doctor로 확인하며, 드라이버 조건은 아래 설명을 따릅니다 |
-| RAM·VRAM | 전체 WG의 최소 용량·최대 사용량은 미측정입니다. 작은 검증의 성공을 전체 범위의 최소 사양으로 해석하지 않습니다 |
-| 전체 데이터 참고 | 기존 개발 환경 약 539 GB: 저장소 쪽 약 469 GB(원본·해제 319, 파싱 136, 온톨로지 입력 14), Docker 볼륨 약 70 GB(Qdrant 62, Neo4j 8). 새 구축의 최대 사용량·최소 사양은 아닙니다 |
+| RAM·VRAM | 호스트와 WSL·Docker에서 사용할 수 있는 메모리를 확인합니다. 선택한 자료를 처리하면서 실제 사용량과 남은 여유를 확인합니다 |
 | 패키지·모델 실측 | Python 3.10.12의 새 CPU 전용 환경에서 고정 패키지 28개와 의존성을 검증했습니다. 다운로드한 76개 휠은 337,614,717바이트이며, pip를 포함해 77개 패키지를 설치했습니다. venv·휠·pip 캐시의 실제 할당량 합계는 약 1.86 GB였습니다. 별도로 검증한 고정 BGE-M3 10파일은 총 2,293,315,801바이트(약 2.29 GB)입니다. 원문·Docker 이미지·DB 공간은 추가로 필요합니다 |
 | 처음 소량 검증 | 5.1절의 `--smoke`는 TS·회의·기고문·CR·TR·메일의 고정 대표 입력으로 실행하며, 실제 업무용 범위는 5.2절에서 별도로 선택합니다 |
 
@@ -358,25 +357,36 @@ WSL Integration 또는 경로 B의 설치 계열에 맞는 패키지를 확인�
 `no_proxy`에 `localhost,127.0.0.1`을 포함했습니다(4.1절). 소량 검증과 TS 한 건의 구축을 마쳤습니다.
 당시에는 CPU 구축에 `SPECTRA_GPU_REST=0`을 직접 지정했습니다. 현재는 CPU 기본값이 0입니다.
 PDF 렌더링 도구가 없어 수식과 표는 눈으로 대조하지 못했습니다. 원본과 대조하려면 PDF 뷰어나
-`pdftoppm`을 준비하세요. 위 표의 전체 데이터 용량은 개발 환경에서 측정한 값입니다.
+`pdftoppm`을 준비하세요.
 
 GPU를 사용하려면 기본 torch 휠의 CUDA 13.0 빌드를 지원하는 드라이버가 필요합니다.
 Windows에서는 [Docker GPU 안내](https://docs.docker.com/desktop/features/gpu/)의
 NVIDIA Windows 드라이버·WSL 커널 조건을 따르세요. GPU가 없으면 CPU로 실행할 수 있으며,
-전체 범위의 CPU 소요 시간은 해당 구축에서 확인합니다.
+CPU 처리 시간은 사용할 PC나 서버에서 선택한 자료로 측정합니다.
 
 **CPU를 사용할 때는 `--profile cpu`를 선택합니다.** 공식 CPU 전용 torch 휠을 사용하며,
 나머지 패키지의 고정 판본은 GPU 경로와 공유합니다. 지원 환경은 CPython 3.10·Linux x86_64·
 glibc 2.28 이상입니다. CPU 환경은 `scripts/common/bootstrap/.venv-cpu`, GPU 환경은 `scripts/common/bootstrap/.venv`에
 따로 설치합니다. CPU 프로필은 CUDA 의존 패키지가 섞인 환경을 거절하며 CPU 장치로 실행합니다.
 `--allow-cpu`는 기존 GPU 패키지 환경에서 소량 검증의 CPU 실행을 허용할 때 사용합니다.
-새 환경에서 프로필을 생략하면 GPU가 기본이며, 활성 환경이나 기존 환경이 하나면 그 프로필을
-재사용합니다. 두 환경이 모두 있으면 `--profile cpu` 또는 `--profile gpu`를 명시합니다.
 
-저장 공간이 적으면 5절에서 **고정 대표 입력 검증**, **규격·Release 또는 회의 TDoc를 지정한 제한 구축**,
-**선택 WG의 전체 업무 구축** 중 목적에 맞는 경로를 고릅니다. 예를 들어 30 GB가 남았다는
-사실만으로 RAN1 전체를 수용할 수 있다고 판단하지 않습니다. 원문 외에도 가상환경·모델·
-다운로드 캐시·압축 해제 임시 파일·Docker 이미지와 DB가 공간을 사용합니다.
+<a id="installation-target"></a>
+
+**설치기를 실행하는 곳에 맞춰 `--target`을 선택하세요.** 미리보기부터 준비·실행·재개까지
+실행 위치와 프로필, 자원 한도를 유지합니다.
+
+| 실행 위치 | 설치 옵션 |
+|---|---|
+| 개인 PC | `--target pc`는 새 환경에서 CPU를 기본으로 사용합니다. `--profile`을 직접 지정하거나 기존 환경의 프로필을 사용할 수 있습니다. |
+| 할당받은 서버 | 해당 서버의 독립 환경에서 `--target server`로 실행합니다. `--preview`부터 `--profile cpu` 또는 `--profile gpu`와 양수인 `--max-new-gb`·`--min-memory-gb`를 지정합니다. `--min-free-gb`는 선택 사항입니다. |
+
+`--target`을 생략하면 기존 동작을 유지합니다. 프로필은 `--profile`, 환경변수 `SPECTRA_INSTALL_PROFILE`,
+활성 상태이거나 하나만 있는 기존 환경 순으로 선택합니다. 어느 것도 지정되지 않은 새 설치에서
+대상까지 생략하면 GPU를 사용합니다.
+
+소량 검증 후에는 질문에 필요한 자료가 빠진 경우에만 [선택해 구축](#bounded-examples)합니다.
+디스크 예산에는 원문 외에도 가상환경·모델·다운로드 캐시·압축 해제 임시 파일·Docker 이미지와
+DB 공간을 포함하세요. 첫 실행에서 확인한 사용량과 처리 시간을 바탕으로 다음 범위를 정합니다.
 
 WSL의 Linux 파일시스템 아래 작업 폴더를 만듭니다. 예시는 `~/work`이며, Windows에서 받은
 압축본은 `/mnt/c/...`에서 읽어 이 폴더에 풉니다. Windows 다운로드 폴더에서 그대로 구축하지
@@ -431,9 +441,12 @@ Claude Code·Codex와 하위 에이전트의 명령별 점검을 포함한 상�
 메모리 부족으로 프로세스가 `Killed`·종료 코드 137로 끝나면 해당 단계 로그와
 Windows·WSL의 메모리 사용량을 확인합니다. 이후 허용된 자원 배분이나 해당 처리 코드의
 배치·worker 설정을 조정합니다. 처음에는 작은 실행에서 소요 자원을 확인한 뒤 범위를 넓히세요.
-`doctor`는 `scope.json`에서 전체 구축을 명시적으로 선택한 경우에만 과거 전체 구축 크기를
-디스크 부족 판정에 사용합니다. 범위 미선택·부분 범위는 가용 공간과 전체 구축 참고량을
-WARN으로 표시합니다. 설치기에서 Python·패키지를 준비하고 그 가상환경 Python의 절대 경로를
+
+소량 검증·범위 미선택·부분 범위에서 `doctor`의 디스크 `WARN`은 현재 가용 공간을 보여 줍니다.
+최대 사용량은 아직 측정 전이므로 디스크 예산과 실제 사용량을 비교하세요. 가용 RAM은
+`[memory]` 항목에서 확인합니다.
+
+설치기에서 Python·패키지를 준비하고 그 가상환경 Python의 절대 경로를
 `PY`로 지정합니다. 고정 모델을 받기 전에는 다음 명령으로 소량 검증 환경을 점검합니다.
 
 ```bash
@@ -444,9 +457,7 @@ WARN으로 표시합니다. 설치기에서 Python·패키지를 준비하고 �
 표시합니다. 모델을 받은 뒤에는 위 명령에서 `--plan`만 빼고 다시 점검합니다. 이때 모델이 없으면
 `FAIL`입니다. 두 명령 모두 모델을 내려받지 않습니다.
 
-`--smoke`는 전체 구축 참고량 대신 현재 가용 공간을 표시하며, 기존의 전체 scope가 있어도
-소량 검증 기준으로 안내합니다. 소량 검증의 최대 사용량은 별도 측정 대상이므로 디스크 항목은
-WARN으로 남깁니다. 원문뿐 아니라 모델·가상환경·다운로드 캐시·이미지·DB의 공간도 확인하세요.
+기존에 저장된 범위가 있어도 `--smoke`는 소량 검증 기준으로 점검합니다.
 이 옵션은 환경 점검용이며 smoke 구축 자체는 설치기 5.1절의 명령으로 수행합니다.
 
 <a id="release-source"></a>
@@ -837,19 +848,20 @@ SPECTRA_AGENT_RUNNER_CONFIG="$PWD/scripts/common/bootstrap/config/approved_agent
 ## 5. 소량 통합 검증과 실제 구축 범위
 
 소량 검증은 대표 자료로 다운로드·파싱·KG·벡터 검색과 갱신 흐름을 확인합니다.
-업무용 구축은 목적에 맞게 고른 WG·회의와 필요한 자료를 자신의 PC에 준비합니다.
+업무용 구축은 목적에 맞게 고른 자료를 개인 PC나 할당받은 서버에 준비합니다.
 두 경로는 다음처럼 이어집니다.
 
 ```mermaid
 flowchart TD
   A["1~4절: PC·소스<br/>접속 환경 준비"] --> B["5.1절: 대표 자료로<br/>소량 검증"]
-  B --> C["결과 작업 폴더에서<br/>질문·기획 연습"]
-  B --> D["5.2절: 업무용 범위 선택<br/>별도 빈 DB 환경 준비"]
+  B --> C{"첫 질문에 필요한<br/>자료가 있나요?"}
+  C -->|있음| I["사용자 매뉴얼<br/>업무 기능 실행"]
+  C -->|추가 필요| D["5.2절: 필요한 자료 선택<br/>별도 빈 DB 환경 준비"]
   D --> E["6절: 설치 준비와 계획 확인"]
   E --> F["5.3절: 필요한 개인<br/>검토 입력 준비"]
   F --> G["7절: 실제 구축"]
   G --> H["9절: 선택 범위의<br/>CQ·KG·검색 확인"]
-  H --> I["사용자 매뉴얼<br/>업무 기능 실행"]
+  H --> I
 ```
 
 *처음에는 작은 입력으로 처리 흐름을 확인하고, 업무용 구축은 별도 빈 DB 환경에서 진행합니다.*
@@ -920,21 +932,32 @@ E5 메일 질문 검수를 포함한다면 5.3절의 E0 수신·정규화와 검
 판정을 기록합니다. E5에서는 연결 확장 수와 저장 벡터의 메일 검색을 측정합니다. 승인 에이전트의
 자연어 질문·답변·보고서는 사용자 매뉴얼에서 이어갑니다.
 
-첫 소량 검증에도 [실행 한도](#resource-limits)를 정해 세 명령에 동일하게 전달합니다.
+**서버를 선택한 경우** 다음은 운영자와 디스크 사용 증가량 20 GB, 남겨 둘 디스크 5 GB와
+가용 메모리 2.5 GB를 정한 경우의 미리보기 예시입니다. 실제 할당량에 맞춰 바꾸세요.
+
+```bash
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target server --profile cpu --smoke --preview \
+  --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
+```
+
+서버에서는 이 명령에서 `--preview`를 `--plan`으로 바꿔 준비하고, 준비 결과를 확인한 뒤
+`--plan`만 빼고 실행합니다. 각 단계에서 아래와 같은 방법으로 결과를 확인합니다.
+
+**개인 PC에서 실행하는 경우** 첫 소량 검증에도 [실행 한도](#resource-limits)를 정해 세 명령에 동일하게 전달합니다.
 아래 값은 예시이며, 자신의 작업에 허용할 디스크 증가량과 남길 디스크·메모리 여유로 바꿉니다.
 실제 사용량은 실행 결과에서 확인합니다.
 아래 명령은 **하나씩 실행하고 종료 코드·출력을 확인한 뒤** 다음 명령으로 진행합니다.
 첫 명령의 판독 기준은 [미리보기 결과 확인](#preview-results)을 따릅니다.
 
 ```bash
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu --smoke --preview \
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --profile cpu --smoke --preview \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
 미리보기의 범위와 자원 기준을 확인한 뒤 환경을 준비합니다.
 
 ```bash
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu --smoke --plan \
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --profile cpu --smoke --plan \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
@@ -942,7 +965,7 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu --smoke
 같은 옵션으로 직접 실행할 때는 아래 명령을 사용합니다.
 
 ```bash
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu --smoke \
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --profile cpu --smoke \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
@@ -1026,6 +1049,11 @@ shape로 대조합니다. 적재 후 `graph-contract`는 실제 DB의 허브·Re
 `.env`는 별도 파일이므로, 그 비밀번호로 검증 DB에 접속하면 인증이 실패할 수 있습니다.
 검증 DB에 수동 접속할 때도 해당 실행의 `source/.env`를 사용하고, 비밀번호를 채팅·로그에
 붙이거나 두 `.env`를 서로 덮어쓰지 않습니다.
+
+**소량 검증을 통과했다면** 현재 대화에 [질문 한 건](internal_user_manual.md#first-question)을 보내세요.
+에이전트가 이번 실행의 `result.json`에서 `status: PASS`를 확인하고 기존 자료를 조회합니다.
+`next_action`에는 첫 질문과 자료 선택을 위한 [다음 단계](internal_agent_workflow.md#after-smoke)가 있습니다.
+아래는 에이전트가 사용하거나 직접 실행할 때 참고할 절차입니다.
 
 **기능 연습으로 이동:** 질문·기능 명령은 `result.json`의 `source_only_work_root`에서 실행합니다.
 이 폴더에는 위 검증 DB의 `.env`와 실제 소량 범위 설정이 있습니다. 설치한 배포본 루트에서 아래
@@ -1125,9 +1153,11 @@ WG 전체 구축은 범위와 자원 소요를 검토하고 사용자가 선택�
 
 ```bash
 PROFILE_ARGS=(--profile cpu) # GPU 환경은 --profile gpu
-RESOURCE_ARGS=(--min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5)
+RESOURCE_ARGS=(--target pc --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5)
 ```
 
+위 배열은 개인 PC 예시입니다. **서버에서는** `RESOURCE_ARGS`의 `--target pc`를 `--target server`로
+바꾸고 `PROFILE_ARGS`의 프로필과 [서버 필수 한도](#installation-target)를 지정하세요.
 자원 값은 예시입니다. 디스크 여유 5 GB와 가용 메모리 2.5 GB를 남기고, 사용 증가량 20 GB를
 중단 기준으로 지정합니다. 필요한 총용량이나 RAM 사용 상한을 보장하는 값은 아니므로 현재 할당량과
 사용자가 허용한 예산으로 바꿉니다. 자세한 의미는 [실행 한도](#resource-limits)를 따릅니다.
@@ -1143,7 +1173,7 @@ RESOURCE_ARGS=(--min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5)
 | 확인 항목 | 기대 결과와 다음 행동 |
 |---|---|
 | 종료 코드와 실행 범위 | 종료 코드 `0`, `execute: false`, `writes: 0`, `network: 0`인지 확인 |
-| 설치 프로필 | `profile`이 선택한 `cpu` 또는 `gpu`와 일치 |
+| 실행 위치와 프로필 | `target`이 지정한 `pc` 또는 `server`와 일치(생략 시 `null`). `profile`이 선택한 `cpu` 또는 `gpu`와 일치 |
 | 제한 업무 구축 | `selection.mode`가 `bounded`이고 `selection.selection`의 자료·규격·Release가 선택과 일치 |
 | 회의와 건수 | `selection.meetings.<WG>.folders`와 `selection.counts` 대조. 규격 한 개는 `spec_release_pairs: 1`, 메일 한 개는 `email_messages: 1` |
 | 고정 소량 검증 | `selection.mode: smoke` 확인. 이 경로는 업무용 규격·회의 선택과 별도 |
@@ -1201,7 +1231,7 @@ RAN2~5도 같은 문법을 사용합니다. 실제 폴더명은 [배포본의 �
 폴더 하나를 `--meeting`으로 고릅니다. 취소된 회의처럼 처리 대상이 아닌 폴더가 포함되면
 `--exclude-meeting`으로 제외한 뒤 실제 선택 목록을 다시 확인합니다.
 
-개인 PC에서 처음 TDoc을 구축할 때는 6절의 일반 계획 명령 대신 아래 명령을 사용하세요.
+개인 PC와 서버 모두 첫 TDoc 구축은 아래 명령으로 준비하세요. 6절의 일반 계획 명령을 대체합니다.
 계획을 검토한 뒤 출력된 `다음 설치 명령`을 실행하면 모델을 준비하고 환경을 점검한 다음,
 선택한 회의의 다운로드 목록을 만들고 멈춥니다. 이때는 기고문 원문을 받지 않습니다.
 
@@ -1367,7 +1397,8 @@ CR·회의록·이메일의 추가 자료는 새 소스·데이터와 독립 DB 
 않습니다. 선택 조건과 현재 읽을 수 있는 자원을 표시합니다. `--plan`은 환경을 설치한 뒤 실제
 단계 계획을 확인하는 별도 명령입니다. 미리보기의 WG 수·회의 폴더 수·규격과 Release 조합 수는
 로컬 목록과 선택값에서 계산합니다. 원격 파일 수(`source_file_count`), 다운로드 바이트
-(`source_download_bytes`), 최대 디스크 사용량(`total_peak_bytes`), 처리 시간(`processing_seconds`)은
+(`source_download_bytes`), 최대 디스크 사용량(`total_peak_bytes`), 최대 메모리 사용량(`peak_memory_bytes`),
+처리 시간(`processing_seconds`)은
 미리보기에서 측정하지 않으므로 `estimate`에 `null`로 표시합니다.
 
 공통 준비에서 정한 `--min-free-gb`는 확인한 각 파일시스템에 남길 디스크 여유,
@@ -1382,8 +1413,9 @@ RAM 사용 상한이 필요하면 WSL·컨테이너 등의 실제 제한을 사�
 실행 시간 예산은 자료 선택과 확장 계획에 사용하며 설치기가 시간 제한을 강제하지는 않습니다.
 기본 패키지·모델·이미지·DB의 공간과 선택 자료의 증가분을 구분하고, 첫 실행의 실측으로
 다음 구축 범위를 정합니다.
-CPU 프로필의 연산 스레드는 사용자가 지정하지 않으면 2개입니다. 명시할 한도가 없다면
-`RESOURCE_ARGS=()`로 두고, 전체 구축에는 선택 범위에 맞는 한도를 정합니다.
+CPU 프로필의 연산 스레드는 사용자가 지정하지 않으면 2개입니다. 개인 PC에서 별도 한도를
+지정하지 않는다면 `RESOURCE_ARGS=(--target pc)`로 둡니다. 서버는 [필수 한도](#installation-target)를,
+전체 구축은 선택 범위에 맞는 한도를 지정하세요.
 
 저장소·가상환경·pip/Hugging Face 캐시·임시 파일과 읽을 수 있는 Docker 저장 위치를 함께
 확인합니다. 접근할 수 없는 daemon 저장 위치나 WSL 밖 메모리는 별도로 확인합니다. 자원 기준은
@@ -1427,6 +1459,12 @@ RAN2의 Capability 적재에는 TS 38.306과 `ran2_ts_sections`가 필요하며,
 실행 완료 여부는 [완료 확인 조건](internal_deployment_readiness.md#최신-작업-소스의-최종-인수-조건)을 따릅니다.
 
 #### 전체 WG 구축을 선택한 경우
+
+**전체 WG와 전체 회의를 필터 없이 선택한 경우**(`scope.json`의 `full: true`)에만
+`doctor.py`가 과거 개발 환경의 **디스크 사용량 약 539 GB**를 사전 점검 기준으로 적용합니다.
+저장소 약 469 GB(원본·해제 319, 파싱 136, 온톨로지 입력 14)와 Docker 볼륨 약 70 GB
+(Qdrant 62, Neo4j 8)가 같은 파일시스템에 있으면 두 값을 합산하고, 분리돼 있으면 각각 확인합니다.
+새 구축의 최대 디스크 사용량, 최소 RAM과 CPU 처리 시간은 별도 측정이 필요합니다.
 
 아래 예시는 많은 자료를 수집하는 전체 구축입니다. `--scope RAN1`만으로 신규 전체 구축을
 선택하지 않도록 `--build-mode full`을 함께 명시합니다. 회의 필터는 TS·TR·CR·메일을 줄이지
@@ -1803,7 +1841,7 @@ RAN1~5의 Phase-7 TS 임베딩 진행 출력은 모델 초기화·계산·휴식
 소량 검증을 다시 실행하려면 [5.1절의 전용 자원 정리 절차](#51-대표-자료로-소량-구축을-검증한다)를 따릅니다.
 
 먼저 같은 저장소 루트로 돌아와 이전과 같은 환경 설정과 Python을 준비하세요.
-`PROFILE_ARGS`·`RESOURCE_ARGS`에도 최초 실행의 프로필과 자원 한도를 그대로 지정합니다.
+`PROFILE_ARGS`·`RESOURCE_ARGS`에도 최초 실행의 프로필, `--target` 지정 여부와 값, 자원 한도를 유지합니다.
 아래 재개 명령은 `SCOPE_ARGS`를 생략해 저장된 범위를 사용합니다. 모드 필드가 없는 이전 전체 구축도
 저장된 계약 그대로 재개하며, 다른 규격·회의·한도를 적용하려면 기존 실행과 구분해 계획을 검토합니다.
 정상 실패와 강제 중단은 저장된 상태가 다를 수 있으므로 아래에서 해당 경우를 고릅니다.
@@ -2006,9 +2044,9 @@ curl --fail --silent --show-error --noproxy localhost,127.0.0.1 http://localhost
 
 ### 10.1. 프록시에서 Range 없는 패키지 다운로드를 선택한다
 
-패키지 수신 방식은 **사용자가 선택한 자료·프로필·자원 범위를 유지하며** 바꿉니다.
+패키지 수신 방식은 **선택한 자료·실행 위치·프로필·자원 한도를 유지하며** 바꿉니다.
 2~4절의 OS·Docker·CA·프록시 설정을 확인한 뒤 Ubuntu/Linux의 Bash에서 업무용 소스의
-저장소 루트로 이동합니다. 아래는 **CPU의 TS 한 규격 또는 TDoc 한 회의를 처음 준비하거나,
+저장소 루트로 이동합니다. 아래는 **개인 PC의 CPU로 TS 한 규격 또는 TDoc 한 회의를 처음 준비하거나,
 같은 범위의 패키지 수신 실패 뒤 다시 준비하는 완성된 예시**입니다. 목적에 맞는 한 가지를 고르고
 규격·Release·회의 폴더·자원 값은 실제 선택으로 바꿉니다. 이미 명령과 범위를 정했다면
 **원래 명령에 아래 두 환경변수만 추가**합니다. 최종 회의록을 선택했다면
@@ -2020,7 +2058,7 @@ curl --fail --silent --show-error --noproxy localhost,127.0.0.1 http://localhost
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
 SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --plan --profile cpu --scope RAN1 --build-mode bounded \
+  --plan --target pc --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind TS --spec RAN1:38.214 --release 18 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
@@ -2033,7 +2071,7 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
 SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --plan --profile cpu --scope RAN1 --build-mode bounded \
+  --plan --target pc --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
   --until bounded.meetings.urls \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
@@ -2060,7 +2098,7 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
 SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --profile cpu --scope RAN1 --build-mode bounded \
+  --target pc --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind TS --spec RAN1:38.214 --release 18 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
@@ -2072,7 +2110,7 @@ TDoc 예시는 먼저 다운로드 목록에서 멈춥니다. 건수와 자원 �
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
 SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --profile cpu --scope RAN1 --build-mode bounded \
+  --target pc --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
   --until bounded.meetings.urls \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5

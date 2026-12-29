@@ -2,43 +2,25 @@
 
 **English** · [한국어](../../../common/process/internal_agent_workflow.md)
 
-SPECTRA downloads official standards, meeting materials, and email to build a knowledge graph (KG) and vector database (Vector DB) on a personal PC or an assigned server.
-The default workflow uses the current Claude Code or Codex conversation, opened in an editor such as VS Code, to read the repository and run installation and build commands.
-Use this material to find evidence, answer questions, and write feature plans and reports. For a separate CLI connection, follow the [agent guide](internal_agent_guide.md).
-This document is **the starting point for choosing your current task and finding the appropriate instructions**.
+**Start with one question in your current Claude Code or Codex conversation.** The agent can
+install SPECTRA, build a database, and search it on your PC or assigned server. Connect a
+[separate CLI](internal_agent_guide.md) only if you choose automated delegation.
 
-In this guide, **WG means working group**, **bootstrap means the initial build**, **CQ means competency question**,
-**probe means a semantic search request**, and **gate means a check performed before moving to the next stage**.
-`source_only_work_root` is the path to the executable source folder created by the small validation run.
-It contains the `.env` and validation materials for that run's DB. For Python, use `PY`, the absolute path to the original installation virtual environment.
-
-Start with representative materials to check installation, parsing, search, evidence links, and updates, and practice your first question. Then
-compare the results with the materials needed for your work to decide whether to build additional data. Keep source documents, databases, local models, and work products
-in your own environment. You can adapt the
-code, configuration, and skills obtained from the repository to your work and use them as the basis for new features.
-
-```mermaid
-flowchart TD
-  A["Check the personal PC or server"] --> B["First installation<br/>Small validation with representative materials"]
-  A --> C["Existing build<br/>Check WG, editions, and model"]
-  B -->|Practice a first question with representative materials| F
-  B -->|Additional materials are needed| D["Choose a supported small scope<br/>Build in a separate empty DB"]
-  C --> E{"Current task"}
-  D --> E
-  E -->|Use work features| F["Questions and planning<br/>Reports<br/>User manual"]
-  E --> G["Additional meetings and editions<br/>Update guide"]
-  E --> H["Personal features<br/>Extensions: Section 7"]
-```
-
-Follow the guides linked in the table below for commands and completion criteria for each path.
-Section 4 explains how to practice the first feature in the small validation run's executable source folder.
+On first installation, run the smoke test (`--smoke`) with a fixed sample. If it has passed,
+[check your first question against the available data](#after-smoke). If you need more sources,
+a **bounded build** (`--build-mode bounded`) creates a working knowledge graph (KG) and vector
+database from your selected documents.
 
 ## Your first instruction
 
-Claude Code opened at the repository root imports the common rules through `@AGENTS.md` in `CLAUDE.md`.
-Codex reads the canonical `AGENTS.md` directly. In Claude Code, `/memory` shows the loaded instructions.
-If the loaded instructions are difficult to confirm, have the agent read the repository's `AGENTS.md` directly.
-Make a request such as the following in the current conversation. Reuse any requirements you have already provided.
+If the smoke test passed, replace `[my first question]` in this request.
+
+> The smoke test passed. Check whether the current data can answer [my first question] and, if I need more sources, help me choose what to include in my database and set resource limits before building it.
+
+See the [example question and source choices](internal_user_manual.md#first-question).
+
+<details>
+<summary>Template for a first installation or for sharing your scope and environment together</summary>
 
 ```text
 Read docs/en/common/process/internal_agent_workflow.md in this repository and carry out my task.
@@ -57,7 +39,10 @@ If a small scope is unsupported, propose a narrower scope or the required develo
 Use a separate empty DB environment for a new build, and record actual execution results and where to resume.
 ```
 
-For the first request, you can choose a purpose and first result as follows.
+</details>
+
+<details>
+<summary>Example requests for installation, meeting analysis, feature planning, and extensions</summary>
 
 | Purpose | Example request to the agent |
 |---|---|
@@ -66,8 +51,35 @@ For the first request, you can choose a purpose and first result as follows.
 | Product feature planning | “My feature of interest is [feature name], and the related specification is [specification and Release]. Check the actual loaded edition and relevant WGs, then connect the roles of the device and network, inputs, outputs, and prerequisites to evidence in the plan.” |
 | Extending to a topic and another WG | “My topic of interest is CA. First help define what I mean and the analysis goal, then design the required meeting, TS, CR, TR, and email materials and the related WGs, period, and editions. Check the currently registered scope and distinguish where existing paths can be reused from where processing code for a new WG or material type must be developed.” |
 
-Choose the first task around the work you need and one small result. If the current materials can answer it,
-use that scope. If additional materials are needed, first check the supported build path and actual collection size.
+</details>
+
+Claude Code opened at the repository root imports the common rules through `@AGENTS.md` in `CLAUDE.md`.
+Codex reads the canonical `AGENTS.md` directly. In Claude Code, `/memory` shows the loaded instructions.
+If the loaded instructions are difficult to confirm, have the agent read the repository's `AGENTS.md` directly.
+
+In this guide, **WG means working group**, **bootstrap means the initial build**, **CQ means competency question**,
+**probe means a semantic search request**, and **gate means a check performed before moving to the next stage**.
+`source_only_work_root` is the path to the executable source folder created by the small validation run.
+It contains the `.env` and validation materials for that run's DB. For Python, use `PY`, the absolute path to the original installation virtual environment.
+
+Keep source documents, databases, local models, and results in your own environment.
+You can adapt the code, configuration, and skills to your work.
+
+```mermaid
+flowchart TD
+  A["Check the personal PC or server"] --> B["First installation<br/>Small validation with representative materials"]
+  A --> C["Existing build<br/>Check WG, editions, and model"]
+  B --> I{"Can the available data<br/>answer your first question?"}
+  C --> E
+  I -->|Yes| E{"Current task"}
+  I -->|More sources needed| D["Confirm sources and budget<br/>Run a bounded build in a separate empty DB"]
+  D --> E
+  E -->|Use work features| F["Questions and planning<br/>Reports<br/>User manual"]
+  E --> G["Additional meetings and editions<br/>Update guide"]
+  E --> H["Personal features<br/>Extensions: Section 7"]
+```
+
+Follow the guides linked in the table below for commands and completion criteria for each path.
 
 ## 1. Choose the guide for your current task
 
@@ -95,20 +107,26 @@ On each PC, download the selected official materials directly and check the corr
 
 ## 2. Connect the goal to a data scope
 
-The agent checks the following using the conversation and saved configuration. Reuse established values,
-and gather only the questions needed to define the execution scope into one request.
+The agent first checks the conversation and saved configuration. If the first result is unclear,
+ask “What is the first question you want to answer?” The items below are for the agent to check.
+Reuse existing decisions and ask about any remaining choices together.
 
 <a id="installation-target"></a>
 
 ### Choose a build approach for a personal PC or server
 
-First check **whether this is a personal PC or a server**, and whether the environment is dedicated or hosts other users' services.
-Base the decision on actual memory and disk headroom, CPU/GPU resources, and existing service usage rather than the environment's label.
+Tell the agent **whether you are installing on a personal PC or a server** and whether the machine
+is shared. The agent runs `install.sh` on that machine. Omitting `--target` preserves existing behavior.
 
-| Environment | Check first | Recommended start and expansion |
+| Environment | Check first | Options to use starting with the preview |
 |---|---|---|
-| Personal PC | Memory and disk available alongside the editor and other work, CPU/GPU, existing Docker and databases | Define supported small work materials and usage limits, then run collection, loading, and embedding sequentially. Check a small result before planning a separate additional scope |
-| Server | Whether Windows/WSL2 or Linux Ubuntu is used directly; administrator and user permissions; actual allocated resources; existing services, ports, and storage | Choose the required work scope in an isolated environment allocated by the administrator. Plan larger collection after checking usage and throughput, and assign update and backup owners and schedules |
+| Personal PC | RAM and disk space to leave for other work, CPU/GPU, existing Docker and databases | `--target pc` honors an explicit `--profile` or the existing profile. A fresh installation defaults to CPU if you omit the profile. |
+| Server | Isolated environment allocated by the operator, assigned CPU/GPU, memory and storage, existing services and ports | Run `--target server` on the server itself. Specify `--profile cpu` or `--profile gpu` and positive values for both `--max-new-gb` and `--min-memory-gb`. Setting `--min-free-gb` is optional. |
+
+On a personal PC, start small and run collection, loading, and embedding sequentially. On a server,
+agree on the [resource limits](#resource-budget) with the operator before the preview. In both cases,
+select the sources needed for the first result and check actual usage before expanding.
+A whole-WG download is a separate choice.
 
 On a Windows PC or server, follow WSL2 preparation in installation guide Section 2.1 and the Docker path in Section 2.2.
 For direct installation on Linux Ubuntu, skip the Windows and WSL setup and check the common Ubuntu tools and
@@ -116,9 +134,8 @@ Docker Engine preparation in Section 2.2. Package examples use Ubuntu 22.04; app
 profile support conditions in Section 2.3 of the same guide. The CPU profile uses CPython 3.10, Linux x86_64,
 and glibc 2.28 or later.
 
-A whole-WG build is a separate choice on a server as well. Abundant resources do not automatically select `full`.
-Choosing personal PC/server and choosing CPU/GPU with `--profile cpu|gpu` are separate decisions. The administrator prepares the server's `sudo`, daemon,
-and storage requirements; the build user uses the confirmed ordinary-user permissions and connection.
+The administrator prepares the server's `sudo` permissions, daemon, and storage.
+Run the build with the verified ordinary-user permissions and connection.
 On a shared server, the administrator first allocates isolated source, data, DB, ports, storage, and permissions.
 If existing services are present, check the conditions in installation guide Section 1. The agent does not copy service or daemon
 restart commands directly from the installation procedure to propose or execute them against running services.
@@ -145,10 +162,19 @@ agree on an actual WSL, container, or similar limit with the administrator. Exec
 the installer does not enforce a time budget or automatically calculate the maximum material size for the resources.
 
 **After defining the goal and budget, check the choices with `--preview` and prepare the environment with `--plan`.**
-Use actual size, memory, and throughput from the first run to choose the next scope. Distinguish the baseline cost of packages, models, images, and databases
-from the incremental cost of added materials. Do not estimate this run's size or completion time using only historical full-build sizes or document counts.
-Follow the [installation guide](internal_install_guide.md#52-select-the-data-for-your-work)
-for the calculation scope and resume conditions of each option.
+Report figures for the current selection and say how they were obtained. A `null` value in the preview's
+`estimate` means unmeasured. Do not extrapolate from a historical full build or smoke test speed.
+
+| Item | What to report |
+|---|---|
+| Counts | The number of specification and release pairs or meeting folders in the preview. Report TDoc file counts separately after [checking the official list](internal_install_guide.md#bounded-tdocs). |
+| Disk | Current free space, allowed growth, and observed growth during the run. Break out space for packages, models, images, database setup, and additional data only where measured separately. |
+| RAM | Available memory, actual allocation, and the reserve to maintain. Check available memory and memory pressure again during execution. |
+| Time | Distinguish the user's time budget from elapsed time. Report remaining time only for the current stage using throughput measured in that stage. The Phase-7 embedding estimate (`남은 임베딩`) excludes uploads and subsequent checks. |
+
+Use measurements from the first run to choose the next scope. See the
+[installation guide](internal_install_guide.md#52-select-the-data-for-your-work)
+for what each option measures and how to resume.
 
 ### Set the first result and actual inputs
 
@@ -261,7 +287,7 @@ so it can run before Docker or the virtual environment is ready. For a first ins
 `--smoke --preview` also [automatically checks the distribution files](internal_install_guide.md#release-source-check).
 It writes no files and makes no network calls.
 **`install.sh --plan` prepares the virtual environment, packages, `.env`, and selected inputs, and uses the network.**
-The next installation command printed at the end of the plan retains the same profile, selection, and resource options. Resolve FAIL items
+The next installation command printed at the end of the plan retains the same target, profile, selection, and resource options. Resolve FAIL items
 required for execution, then run the command at the root of the installed repository. Reapply any environment variables
 that were set temporarily before the command.
 Treat this separately from read-only inspection and execute within the requested scope. For first preparation, choose the build mode and inputs
@@ -290,9 +316,9 @@ and resumption after a resource stop. State when total usage has not been measur
    and actual lists. Keep required options, and do not guess specification numbers or replace them with other materials.
 3. **Check one command's result before proceeding.** Check previews using the
    [exit code and JSON interpretation criteria](internal_install_guide.md#preview-results).
-   Retain the same scope, profile, and resource options for preview, preparation/planning, and execution. If the tool opens a new shell
+   Keep the same `--target` choice, scope, profile, and resource options for preview, preparation, and execution. If the tool opens a new shell
    for each call, supply all options in each call rather than relying on Bash arrays. For actual execution,
-   use the `next installation command` printed in the plan. For a first bounded TDoc build on a PC, keep
+   use the `next installation command` printed in the plan. For the first bounded TDoc build on a PC or server, keep
    `--until bounded.meetings.urls` in both commands. Review the [file list](internal_install_guide.md#bounded-tdocs)
    and resource limits before downloading documents.
 4. **Check the command's own exit code and all required output.** Truncating output with a command such as `command | head`
@@ -366,12 +392,22 @@ local embedding, VDB, search, and the Phase-10 meeting and Phase-11 TS update pa
 Check small-validation results using the [representative Phase-1–11 validation table](internal_install_guide.md#smoke-phase-coverage)
 and the exit codes, input SHAs, original checks, actual KG identifiers, and search identifiers in `result.json`.
 
-After checking connections, practice the first feature with the commands in [installation guide Section 5.1](internal_install_guide.md#51-verify-a-small-build-with-representative-data).
-The agent includes the actual feature command and **the `source_only_work_root` and
-absolute installation Python path `PY` settings in the same tool call**.
-To proceed to an initial work build, prepare the original distribution source and **a separate empty DB environment**.
-This is the procedure when additional materials are needed and a supported build scope has been chosen. Practicing the first question
-does not require switching to a whole-WG build afterward.
+<a id="after-smoke"></a>
+
+### Use SPECTRA after the smoke test
+
+1. **Check the available data.** If the top-level `status` in `result.json` is `PASS`, switch to
+   `source_only_work_root` as described in [installation guide Section 5.1](internal_install_guide.md#51-verify-a-small-build-with-representative-data).
+   Set the working directory and the absolute path `PY` to the original installation's Python
+   in the same tool call as the command.
+2. **Check the first question.** If the [available sources and editions](internal_user_manual.md#2-check-your-installation-and-build-scope)
+   cover it, search them in that environment and verify the evidence in the original documents.
+   Explain which additional sources are needed if a specification or release is missing.
+3. **Build only the sources you need.** For a standards question, consider one TS and release.
+   For a meeting decision, start with one final meeting report. Confirm the [scope and budget](#resource-budget),
+   then run a [bounded build](internal_install_guide.md#bounded-examples) using the distribution source and
+   **a separate empty database environment**. Once the selected sources, graph, and vectors pass their
+   checks, revisit the first question. Plan a whole-WG download only if the user explicitly chooses it.
 
 To continue meeting work, choose [TDoc bodies](internal_install_guide.md#bounded-tdocs) or
 [decisions from final meeting reports](internal_install_guide.md#bounded-reports). Pass the chosen
@@ -433,7 +469,7 @@ temporary downloads, scripts, and intermediate logs created during the task, and
 ```text
 Goal / selected WGs, meetings, specifications, and Releases:
 Current work root / installation Python / scope, state, and result paths:
-Actual PROFILE_ARGS and RESOURCE_ARGS / --until for a partial run / resource-budget checkpoint path:
+--target value or omitted / actual PROFILE_ARGS and RESOURCE_ARGS / --until for a partial run / resource-budget checkpoint path:
 Actual loaded editions / embedding profile and collection:
 If queries across multiple builds were used, personal configuration path and build IDs used:
 Services used / Windows and WSL memory and pressure / last batch scope and observations:

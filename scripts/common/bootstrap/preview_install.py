@@ -101,7 +101,8 @@ def scope_preview(args, *, root: Path = ROOT) -> dict:
         raise Refused('실행 상태는 JSON 객체여야 한다')
     minimum = sg.company_min_tdocs({'company_min_tdocs': args.min_company_tdocs}
                                   if args.min_company_tdocs is not None else previous or {})
-    if ((state.get('context') or state.get('steps')) and
+    started = bool(state.get('context') or state.get('steps'))
+    if (started and
             (previous is None or previous['requested'] != requested
              or previous.get('meeting_filters', {}) != filters
              or sg.company_min_tdocs(previous) != minimum
@@ -111,7 +112,7 @@ def scope_preview(args, *, root: Path = ROOT) -> dict:
                 if previous is not None and previous.get('build_mode') is None
                 and materials.get('build_mode') == 'full' else '')
         raise Refused('실행기가 이미 기록한 범위를 유지한다. 다른 범위는 새 코드 사본에서 준비한다.' + hint)
-    if (bounded_scope.is_meeting_scope(materials) and (state.get('context') or state.get('steps'))
+    if (bounded_scope.is_meeting_scope(materials) and started
             and {wg: row['folders'] for wg, row in meetings.items()} != previous.get('meetings')):
         raise Refused('실행기가 이미 기록한 실제 회의 폴더 목록을 유지한다. 추가 회의는 별도 갱신 절차로 처리한다')
     bounded_specs = bounded_scope.is_spec_scope(materials)
@@ -128,7 +129,7 @@ def scope_preview(args, *, root: Path = ROOT) -> dict:
         counts['email_messages'] = len(materials['selection']['mail']['messages'])
     return {'mode': materials.get('build_mode', 'full'), 'wgs': wgs,
             'requested': requested, 'meeting_filters': filters, 'meetings': meetings,
-            'counts': counts,
+            'counts': counts, 'work_started': started,
             'counts_basis': '명시한 조건과 저장소에 포함된 회의 목록에서 계산한 수',
             **materials,
             'limits': ('명시한 회의 폴더에서 선택한 TDoc 또는 회의록 경로만 파싱·KG·벡터로 구축한다. '
@@ -196,18 +197,24 @@ def main(argv=None) -> int:
         report = {'execute': False, 'writes': 0, 'network': 0,
                   'preview_kind': 'declared_selection_and_observed_resources',
                   'python': {'observed': sys.version.split()[0], 'required': 'CPython 3.10'},
-                  'profile': profile,
+                  'target': os.environ.get('SPECTRA_INSTALL_TARGET') or None, 'profile': profile,
                   'environment': 'scripts/common/bootstrap/.venv-cpu' if profile == 'cpu' else 'scripts/common/bootstrap/.venv',
                   'selection': selection, 'disk': disk, 'memory': memory, 'storage': storage,
                   'memory_reserve_state': reserve_state, 'maximum_growth': maximum,
                   'policy': {key: value for key, value in policy.items() if key != 'disk_baselines'},
                   'estimate': {'source_file_count': None, 'source_download_bytes': None,
-                               'total_peak_bytes': None, 'processing_seconds': None,
-                               'unmeasured_reason': '원본을 조회·수신하지 않아 파일 수·용량·처리시간은 미측정',
+                               'total_peak_bytes': None, 'peak_memory_bytes': None, 'processing_seconds': None,
+                               'unmeasured_reason': '선택 자료를 처리하기 전입니다. 디스크 증가량, 최대 RAM, 소요 시간은 미측정입니다.',
                                'cpu_torch_wheel_bytes': CPU_TORCH['bytes'] if profile == 'cpu' else None},
                   'next': ('자원 관측과 중단 기준을 확인하고 같은 --preview 명령으로 다시 조회한다'
                            if failed else
                            '범위를 확인한 뒤 --preview를 빼고 --plan으로 환경 준비와 실제 단계 계획을 확인한다')}
+        if not failed and selection.get('work_started'):
+            report['next'] = ('run_bootstrap.py --status로 진행 상태를 확인하세요. '
+                              '미완료 작업은 기존 범위와 자원 한도를 유지해 설치 안내 8절에 따라 재개하세요.')
+        elif not failed and bounded_scope.is_tdoc_scope(selection):
+            report['next'] = ('--preview를 --until bounded.meetings.urls --plan으로 바꿔 계획을 확인하세요. '
+                              '목록 단계에서 파일 수와 디스크 여유를 확인하고 본문 수신 여부를 결정하세요. 수신량은 미측정입니다.')
         if args.smoke:
             import run_smoke
             try:

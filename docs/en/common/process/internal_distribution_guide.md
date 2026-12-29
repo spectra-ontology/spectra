@@ -54,6 +54,16 @@ The initial embedding model is the local `BAAI/bge-m3`. Source text and search q
 
 Original and parsed materials, databases, model files, personal work products, and paper and patent research materials from the development environment remain local. The distribution coordinator publishes the **selected operational source files** to the internal Git repository.
 
+**Can we build once on a shared server and connect from Claude Code on each PC?**
+The documented setup runs Claude Code and SPECTRA together in an isolated environment allocated
+by the server operator. By default, the databases listen on `localhost` in that environment.
+[Querying multiple builds](internal_user_manual.md#workspace-queries) lets you search reachable
+Qdrant services. A single DB address does not connect each PC to the entire source, graph, and answer workflow.
+
+**Can I start with a colleague's database?**
+A [personal backup](internal_backup_guide.md) includes authentication data and is for the owner's recovery.
+Give new users the source distribution and help them build only the materials they need.
+
 ## 3. What materials and scope can I use?
 
 The project primarily covers **3GPP TSG RAN working groups RAN1–RAN5**. Check both the types of source supported and what is actually built on the user's PC. WG means working group, Release denotes a feature generation, and a version is a specific edition of a specification. A CQ, or competency question, checks that the resulting knowledge graph can answer a required question.
@@ -107,9 +117,18 @@ On Windows, use **WSL2 Ubuntu and Docker**, and keep your working folder on the 
 
 Start the first build on a fresh PC or in an independent environment with isolated database networking and a separate Docker daemon. Check the actual daemon ID, `localhost` ports, containers, and volumes as described in [section 1 of the installation guide](internal_install_guide.md#prepare-a-new-db-environment). A separate directory or WSL distribution alone does not isolate the databases. Measure resource use on a small run.
 
+Set the [installer target](internal_install_guide.md#installation-target) to `--target pc` on
+a personal PC or `--target server` when running on an allocated server. A fresh PC environment
+defaults to CPU. On a server, specify a CPU or GPU profile and positive limits for disk growth
+and available memory to retain, starting with preview. Keep these settings through preparation,
+execution, and resume.
+
 ### 4.2 Open an approved agent at the repository root
 
-Open a company-approved Claude Code or Codex conversation in an editor such as VS Code and send the instruction below. The agent in that conversation handles local setup, builds, judgment, writing, and review. Reports and decisions from individual stages are passed through task-pack input and output files. If you choose automated delegation via a separate CLI, see the [agent guide](internal_agent_guide.md#connect-an-approved-cli).
+If you have already passed the smoke test, start with [one question](internal_user_manual.md#first-question).
+Use the longer request below for a first installation or to specify a detailed work scope.
+
+Open a company-approved Claude Code or Codex conversation in an editor such as VS Code. The agent in that conversation handles local setup, builds, judgment, writing, and review. Reports and decisions from individual stages are passed through task-pack input and output files. If you choose automated delegation via a separate CLI, see the [agent guide](internal_agent_guide.md#connect-an-approved-cli).
 
 Claude Code imports the canonical `AGENTS.md` through `CLAUDE.md` and uses `.claude/skills/`. Codex reads `AGENTS.md` and uses `.agents/skills/` directly. In Claude Code, use `/memory` to see the loaded instructions. If needed, open `AGENTS.md` directly. Replace the brackets below with details for your work.
 
@@ -132,11 +151,24 @@ Start a new build in a separate, empty database environment. Record what actuall
 
 ### 4.3 Go from a small smoke test to your first work result
 
-The installation guide's smoke test connects download, parsing, KG, local embedding, VDB, and search using a **fixed TS, meeting listing, final report, TDoc, CR, TR, and email**. It also checks the Phase 10 meeting and the Phase 11 TS update paths. Results distinguish the stage checks performed from source review and CQs that need the full dataset. Check the recorded results and run actual KG lookups and searches before using the user manual to practice your first question. **Change to the `source_only_work_root` in `result.json` and continue using the absolute path `PY` to the original installation's virtual environment.** See [section 5.1 of the installation guide](internal_install_guide.md#51-verify-a-small-build-with-representative-data) for examples in the user's terminal and in an agent session.
+The smoke test checks downloads, parsing, graph and vector search, and meeting and specification
+updates on a fixed sample. After it passes, the agent checks the available sources for
+[your first question](internal_user_manual.md#first-question). For a specification question, start
+with one TS and one Release. For decisions, start with the meeting's final report. If you need
+contribution text, [stop at the TDoc list](internal_install_guide.md#bounded-tdocs) to review the
+count and resource limits first.
 
-A task pack is a directory containing inputs, work instructions, and references. Ask your current agent to read and carry out `task.md`. The [agent guide](internal_agent_guide.md#connect-an-approved-cli) distinguishes **task settings** from **JSON settings** used for optional automated delegation.
+To query the smoke sample, the agent works in `source_only_work_root` from `result.json` and keeps
+`PY` set to the absolute Python path from the original virtual environment. See
+[section 5.1 of the installation guide](internal_install_guide.md#51-verify-a-small-build-with-representative-data)
+for examples.
 
-You can keep the smoke databases to practice questions. If you need more material, first consider the smallest supported work build. If you choose a new build, retain necessary test records, then arrange cleanup of databases that you created for the smoke test or prepare a separate environment, and start with empty databases. Fix the selected scope and prepare any personal source review inputs. To add meetings to a bounded TDoc build, use the dedicated update procedure and keep a separate record. Keep the initial scope, examine the additional download size and prerequisites, and check the resource budget. Prepare and verify local source review inputs for relationship review, TR impact analysis, or email E5. Verify installation and the first work result separately.
+A task pack is a directory containing inputs, work instructions, and references. The agent reads `task.md` and carries out the instructions in your current session. The [agent guide](internal_agent_guide.md#connect-an-approved-cli) distinguishes **task settings** from **JSON settings** used for optional automated delegation.
+
+Keep the smoke databases for further queries. If more sources are needed, agree on materials and
+resource limits, then build the selection in a separate, empty database environment. To add
+meetings to a bounded TDoc build, use the [dedicated update procedure](internal_update_guide.md#14-add-meetings-to-a-bounded-meeting-tdoc-build)
+and keep a separate record. Keep the initial scope, examine the additional download size and prerequisites, and check the resource budget. Prepare and verify local source review inputs for relationship review, TR impact analysis, or email E5. Verify installation and the first work result separately.
 
 **First-use completion.** Confirm the approved account connection, the small build's stage checks, actual KG and vector search and source-text retrieval, and the first work result's evidence comparison, audit, and independent review. A task pack is ready before its work result is complete.
 

@@ -802,6 +802,14 @@ def execute(args, data):
         result['phase_coverage'] = require_complete_coverage(data, steps, result['steps'])
         result['feature_scope'] = prepare_feature_scope(root, data, sha(args.manifest))
         result.update(status='PASS', finished_at=utc(), source_only_work_root=str(root),
+                      next_action={
+                          'target': os.environ.get('SPECTRA_INSTALL_TARGET') or None,
+                          'ko': '첫 질문을 source_only_work_root의 자료로 확인하세요. 더 필요하면 규격 한 판본이나 '
+                                '회의 한 건부터 별도 업무용 DB에 선택 구축하세요(--build-mode bounded).',
+                          'en': 'Try your first question in source_only_work_root. If you need more data, '
+                                'start a separate work DB with one spec release or one meeting (--build-mode bounded).',
+                          'guide': 'docs/common/process/internal_agent_workflow.md#after-smoke',
+                          'guide_en': 'docs/en/common/process/internal_agent_workflow.md#after-smoke'},
                       original_gates=['p3.jsonld.validate', 'p7.check.text', 'p7.check.kg'],
                       bounded_gates=['p3.shacl', 'graph-contract', 'p7.check.relevance'],
                       pending_scope=['original multi-spec/full-meeting CQ acceptance',
@@ -854,6 +862,9 @@ def main():
             raise SmokeCancelled('smoke interrupted by signal ' + str(number))
         signal.signal(signal.SIGTERM, cancelled); signal.signal(signal.SIGHUP, cancelled)
         result = execute(args, data)
+        followup = result['next_action']
+        print(f"Smoke PASS · {args.work_dir / 'result.json'}\n{followup['ko']}\n{followup['en']}",
+              file=sys.stderr, flush=True)
         print(json.dumps(result, ensure_ascii=False)); return 0
     except (Refused, SmokeCancelled, OSError, ValueError, zipfile.BadZipFile, subprocess.TimeoutExpired) as error:
         print('smoke refused: ' + str(error), file=sys.stderr)

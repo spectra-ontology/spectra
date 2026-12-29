@@ -10,17 +10,18 @@ First choose the environment and whether it is shared using the [personal PC/ser
 For Windows/WSL2, start at Section 2.1; for direct Linux Ubuntu installation, start with the Ubuntu tools and Engine
 preparation in Section 2.2. On a shared server, the administrator first allocates OS, Python, Docker, source, data, DB, ports, storage, and permissions
 in an isolated environment. Restart existing services only after the administrator checks the impact.
-Selecting a server does not automatically choose the collection scope or CPU/GPU profile.
+Choose [where to run the installer and what resources to use](#installation-target) separately from the materials to collect.
 
-Start by **checking the build, search, and update flow with representative materials**. When subsequently building materials for work,
-choose the WGs and meetings and start in a separate empty DB environment. Use the table below
-to choose the section for your current task.
+Start by **checking the build, search, and update flow with representative materials**.
+If the smoke test has passed, send [one question](internal_user_manual.md#first-question) to your
+current Claude Code or Codex session. The agent checks existing sources first. If more are needed,
+build the selected materials in a separate, empty database environment.
 
 | Current task | Sections to follow |
 |---|---|
 | Prepare Windows, WSL2, Docker, and the download environment | Sections 1–4 |
 | Check installation, KG, and vector search connections with small inputs | Section 5.1 |
-| Choose WGs and meetings for actual work materials | Section 5.2 |
+| Select a specification and Release or meeting materials for your question | Section 5.2 |
 | Review source documents and prepare personal inputs | Section 5.3, before the corresponding generation/loading stage |
 | Initial build including E5 (email query context and review) | Installation preparation in Section 6 → collection and review inputs in Section 5.3 → actual build in Section 7 |
 | Prepare installation → build → check completion for a work scope | Section 6 → Section 7 → Section 9 |
@@ -62,8 +63,8 @@ A file's SHA-256 is a hash used to compare whether its content is identical.
 Follow the [deployment readiness guide](internal_deployment_readiness.md#%EC%83%88-%EA%B0%80%EC%83%81%ED%99%98%EA%B2%BD%EC%9D%98-%EC%84%A4%EC%B9%98%ED%86%B5%ED%95%A9-%EA%B2%80%EC%A6%9D)
 for the installation-environment and small-build check sequence.
 Confirm package/model versions and actual search results through your own execution records.
-Measure full-build time and scope-specific memory/disk usage within the selected scope.
-The capacity table in Section 2.3 distinguishes measured items from historical development-environment reference values.
+Section 2.3 gives measured package and model sizes. Measure processing time, memory use, and disk
+usage for the materials you select.
 
 ### Prepare a new DB environment
 
@@ -357,8 +358,7 @@ empty database and port requirements in §1.
 |---|---|
 | Python | Verified with 3.10.12. The installer targets 3.10 by default. Select it with `PYTHON=python3.10`. Use `ALLOW_UNTESTED_PYTHON=1` only to test a different version. Versions below 3.10 are unsupported. |
 | GPU | Embedding was measured on CPU and on an RTX 5070 Ti with 16 GiB. Check the GPU with `nvidia-smi` and doctor, and see the driver requirement below. |
-| RAM and VRAM | Minimum capacity and peak use for the full working-group scope have not been measured. A successful smoke test does not establish minimum requirements for a full build. |
-| Full data reference | The previous development environment occupied about 539 GB. The repository side used about 469 GB (319 GB originals and extracted files, 136 GB parsed output, 14 GB ontology input). Docker volumes used about 70 GB (62 GB Qdrant, 8 GB Neo4j). These are reference figures, not peak usage or minimum requirements for a fresh build. |
+| RAM and VRAM | Check available memory on the host and in WSL and Docker. Monitor usage and remaining headroom while processing the selected materials. |
 | Measured package and model sizes | A fresh CPU-only Python 3.10.12 environment verified 28 pinned packages and their dependencies. The 76 downloaded wheels totaled 337,614,717 bytes, and 77 packages were installed including pip. The virtual environment, wheels, and pip cache together occupied about 1.86 GB on disk. A separate check measured the 10 pinned BGE-M3 files at 2,293,315,801 bytes, or about 2.29 GB. Original documents, Docker images, and databases require additional space. |
 | First smoke test | The `--smoke` procedure in §5.1 uses a fixed representative sample covering TS, meetings, contributions, CR, TR, and email. Choose a separate scope for actual work in §5.2. |
 
@@ -366,13 +366,13 @@ In a **corporate WSL2 installation** without systemd, the user started the Docke
 with proxy settings and included `localhost,127.0.0.1` in `no_proxy` (§4.1). Both the smoke test
 and a single-TS build passed. The CPU build used an explicit `SPECTRA_GPU_REST=0`, now the CPU default.
 The environment lacked a PDF renderer, so the user could not check equations and tables visually.
-Use a PDF viewer or `pdftoppm` for that check. The full-data storage figures above come from the development environment.
+Use a PDF viewer or `pdftoppm` for that check.
 
 GPU use requires a driver that supports the CUDA 13.0 build of the default torch
 wheel. On Windows, follow the NVIDIA Windows driver and WSL kernel requirements
 in [Docker GPU support](https://docs.docker.com/desktop/features/gpu/). CPU
-operation is available without a GPU. Measure the time for a full CPU build on
-the system doing the work.
+operation is available without a GPU. Measure CPU processing time for your selected materials
+on the PC or server you will use.
 
 **Select `--profile cpu` to run on CPU.** It uses an official CPU-only torch wheel
 and shares the other pinned package versions with the GPU profile. The supported
@@ -380,17 +380,26 @@ environment is CPython 3.10 on Linux x86_64 with glibc 2.28 or later. The CPU
 profile installs under `scripts/common/bootstrap/.venv-cpu`; the GPU environment
 uses `scripts/common/bootstrap/.venv`. The CPU profile refuses environments with CUDA dependencies mixed
 in and uses the CPU device. Use `--allow-cpu` to permit a CPU smoke test within an
-existing GPU package environment. If no profile is specified for a fresh
-environment, the default is GPU. The active environment or sole existing
-environment is reused if present. When both exist, specify `--profile cpu` or
-`--profile gpu` explicitly.
+existing GPU package environment.
 
-If storage is limited, decide in §5 between **a smoke test of the fixed
-representative sample**, **a bounded build for specified specifications and
-releases or meeting TDocs**, and **a full build of selected working groups**.
-For example, 30 GB free does not by itself establish that a full RAN1 build will
-fit. The virtual environment, model, download cache, temporary extracted files,
-Docker images, and databases all use space in addition to the originals.
+<a id="installation-target"></a>
+
+**Choose `--target` for the machine running the installer.** Keep the same target, profile, and
+resource limits for preview, preparation, execution, and resume.
+
+| Where you run the installer | Options |
+|---|---|
+| Personal PC | `--target pc` defaults to CPU in a fresh environment. You can specify `--profile` or reuse an existing environment's profile. |
+| Allocated server | Run `--target server` in the isolated environment on that server. Starting with `--preview`, specify `--profile cpu` or `--profile gpu` and positive values for both `--max-new-gb` and `--min-memory-gb`. You may also set `--min-free-gb`. |
+
+Omitting `--target` preserves the previous behavior. The installer checks `--profile`, then
+`SPECTRA_INSTALL_PROFILE`, then the active or sole existing environment. A fresh installation
+with no target or profile defaults to GPU.
+
+If the smoke sample lacks evidence for your question, [select the missing materials](#bounded-examples).
+Include the virtual environment, model, download cache, temporary extracted files, Docker images,
+and databases in your disk budget alongside the originals. Use the storage and processing time
+you measure on the first run to decide how much to add next.
 
 Create a work directory on the WSL Linux filesystem, such as `~/work`. Read an
 archive downloaded in Windows from `/mnt/c/...` but extract it into that Linux
@@ -457,9 +466,12 @@ and their subagents.
 If a process is `Killed` or exits with code 137 due to memory pressure, check the
 stage log and memory usage in Windows and WSL. Then adjust the allocation allowed
 for the job or the relevant batch and worker settings. Measure a small job first
-and expand from there. `doctor` uses the historical full-build size as a disk
-threshold only when `scope.json` explicitly selects a full build. For no scope
-or a partial scope, it warns with current free space and the full-build reference.
+and expand from there.
+
+For smoke tests, partial builds, or an unspecified scope, the disk `WARN` in `doctor` shows current
+free space. Peak usage is still unknown. Compare actual disk use with your budget and check
+available RAM under `[memory]`.
+
 Prepare Python and the packages through the installer and set `PY` to the absolute
 path of that virtual environment's Python. Before downloading the pinned model, check the smoke environment locally.
 
@@ -471,11 +483,8 @@ path of that virtual environment's Python. Before downloading the pinned model, 
 cache produces a `WARN`. After downloading the model, repeat the command without `--plan`.
 A missing model then produces a `FAIL`. Neither check downloads the model.
 
-`--smoke` shows currently available space rather than the historical full-build
-size, even if a full scope already exists. The peak disk space for smoke testing
-must be measured separately, so the disk check remains a warning. Check space
-for the model, virtual environment, caches, images, and databases as well as the
-originals. This command checks the environment. Run the actual smoke build
+The `--smoke` option checks the sample even if a work scope has already been saved.
+This command checks the environment. Run the actual smoke build
 through the installer in §5.1.
 
 <a id="release-source"></a>
@@ -940,20 +949,21 @@ then retry the same scope and stage as described in [§8](#8-stop-recover-and-re
 ## 5. Smoke testing and choosing a build scope
 
 The smoke test verifies downloading, parsing, the KG, vector search, and the
-update workflow with representative data. A work build prepares the working
-groups, meetings, and data that fit your purpose on your own computer. The
+update workflow with representative data. A work build prepares the selected
+materials on your own PC or an allocated server. The
 two paths are connected as follows.
 
 ```mermaid
 flowchart TD
   A["Sections 1–4: Prepare the PC,<br/>source code, and connectivity"] --> B["Section 5.1: Smoke test<br/>with representative data"]
-  B --> C["Practice questions and planning<br/>in the result workspace"]
-  B --> D["Section 5.2: Pick the work scope<br/>and a separate empty database"]
+  B --> C{"Do you have the sources<br/>for your first question?"}
+  C -->|Yes| I["Use the manual to run<br/>your first work task"]
+  C -->|Need more| D["Section 5.2: Select materials<br/>and a separate empty database"]
   D --> E["Section 6: Prepare installation and review the plan"]
   E --> F["Section 5.3: Prepare local<br/>review inputs where needed"]
   F --> G["Section 7: Run the build"]
   G --> H["Section 9: Verify CQs, KG, and search<br/>for the selected scope"]
-  H --> I["Use the manual to run<br/>your first work task"]
+  H --> I
 ```
 
 *Start with a small input to verify the workflow, then use a separate empty
@@ -1043,7 +1053,18 @@ agenda identities, alongside the original CQ verdict. E5 measures the number
 of expanded links and email retrieval over stored vectors. Use the user manual
 next for natural-language questions, answers, and reports via an approved agent.
 
-Set [resource limits](#resource-limits) even for the first smoke test and pass
+**On a server**, this example assumes the operator allows 20 GB of disk growth and asks you to leave
+5 GB of disk and 2.5 GB of memory available. Substitute the agreed limits.
+
+```bash
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target server --profile cpu --smoke --preview \
+  --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
+```
+
+On the server, replace `--preview` with `--plan` to prepare the environment. After checking the
+plan, remove only `--plan` to run the test. Follow the result checks below at each step.
+
+**On a personal PC**, set [resource limits](#resource-limits) even for the first smoke test and pass
 the same values to all three commands. Replace the examples with the allowed
 disk increase and the free disk and memory headroom to retain. Check actual
 usage in the run output. Run the commands **one at a time and check the exit
@@ -1051,7 +1072,7 @@ code and output before continuing**. See
 [checking preview results](#preview-results) for the first command.
 
 ```bash
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu --smoke --preview \
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --profile cpu --smoke --preview \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
@@ -1059,7 +1080,7 @@ After reviewing the preview's scope and resource criteria, prepare the
 environment.
 
 ```bash
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu --smoke --plan \
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --profile cpu --smoke --plan \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
@@ -1068,7 +1089,7 @@ the `다음 설치 명령` (next installation command) printed at the end. To ru
 with the same flags directly, use:
 
 ```bash
-PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --profile cpu --smoke \
+PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --profile cpu --smoke \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
@@ -1181,6 +1202,12 @@ account is `neo4j`. The `.env` in the installed distribution root is a different
 file. Its password may fail against the verification database. Use the run's
 `source/.env` for manual access as well. Do not paste passwords into chat or
 logs, or overwrite one `.env` with the other.
+
+**Once the smoke test passes**, send [one question](internal_user_manual.md#first-question)
+in the current session. The agent checks for `status: PASS` in this run's `result.json` and
+looks up the available evidence. See `next_action` for [how to start with one question and
+select additional sources](internal_agent_workflow.md#after-smoke). The following steps are
+for the agent or for manual use.
 
 **Continue to a practice task.** Run question and capability commands inside
 `source_only_work_root` in `result.json`. That directory has the verification
@@ -1299,9 +1326,11 @@ returns exit code 0. If you open a new terminal, set the shared arrays again.
 
 ```bash
 PROFILE_ARGS=(--profile cpu) # use --profile gpu on the GPU path
-RESOURCE_ARGS=(--min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5)
+RESOURCE_ARGS=(--target pc --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5)
 ```
 
+The arrays above are for a personal PC. **On a server**, change `--target pc` to `--target server`
+in `RESOURCE_ARGS`, set the profile in `PROFILE_ARGS`, and specify the [required limits](#installation-target).
 These values are examples. They reserve 5 GB of free disk and 2.5 GB of available memory, and set a
 stop threshold of 20 GB in disk growth. They do not guarantee the total space needed or cap RAM use.
 Use values that reflect the available allocation and the user's budget. See [run limits](#resource-limits).
@@ -1317,7 +1346,7 @@ tool. Read the short preview JSON and verify these fields.
 | What to check | Expected result and next action |
 |---|---|
 | Exit code and execution scope | Confirm exit code `0`, `execute: false`, `writes: 0`, and `network: 0` |
-| Install profile | `profile` matches the selected `cpu` or `gpu` |
+| Target and profile | `target` matches `pc` or `server` (`null` if omitted). `profile` matches the selected `cpu` or `gpu`. |
 | Bounded work build | `selection.mode` is `bounded`, and data, specs, and releases in `selection.selection` match the request |
 | Meetings and counts | Compare `selection.meetings.<WG>.folders` with `selection.counts`. One spec gives `spec_release_pairs: 1`; one email gives `email_messages: 1` |
 | Fixed smoke test | Confirm `selection.mode: smoke`. This path is separate from spec and meeting selection for work |
@@ -1378,7 +1407,7 @@ as `TSGR1_100` and `TSGR1_100_e`, preview reports both names and stops. Use `--m
 the one you want. If the selection includes a folder outside the intended scope, such as a canceled
 meeting, exclude it with `--exclude-meeting` and check the revised list.
 
-For your first TDoc build on a personal PC, use this plan command in place of the general one in §6.
+For your first TDoc build on either a PC or a server, use this plan command in place of the general one in §6.
 Review the plan, then run the next installation command it prints. That command prepares the pinned
 model, checks the environment, and stops after listing the meeting files, before downloading TDocs.
 
@@ -1553,7 +1582,8 @@ and makes no network calls. It displays the selection and the resources it can c
 inspect. `--plan` is the separate command that sets up the environment and shows the stage plan.
 Preview counts WGs, meeting folders, and spec–release combinations from the local catalog and
 inputs. The `estimate` fields for remote files (`source_file_count`), download bytes
-(`source_download_bytes`), peak disk usage (`total_peak_bytes`), and run time (`processing_seconds`)
+(`source_download_bytes`), peak disk usage (`total_peak_bytes`), peak memory use (`peak_memory_bytes`),
+and run time (`processing_seconds`)
 are `null` because preview does not measure them.
 
 In shared setup, `--min-free-gb` is the free disk to reserve on each inspected filesystem,
@@ -1569,8 +1599,9 @@ limits in WSL or the container environment. Use the time budget to plan data sel
 expansion. The installer does not enforce a time limit. Account separately for base packages,
 models, images, and databases and for growth from selected data. Use actual measurements from
 the first run to choose the next scope. The CPU profile uses two compute threads unless
-overridden. If you have no explicit limits to pass, use `RESOURCE_ARGS=()`. For a full build,
-set limits appropriate to the selection.
+overridden. On a personal PC without explicit limits, use `RESOURCE_ARGS=(--target pc)`.
+On a server, specify the [required limits](#installation-target). For a full build, set limits
+appropriate to the selection.
 
 The installer checks the repository, virtual environment, pip and Hugging Face caches,
 temporary storage, and any Docker storage it can inspect. Check inaccessible daemon storage
@@ -1618,6 +1649,14 @@ see the [ontology guide](internal_ontology_guide.md). For build completion, see 
 [acceptance criteria](internal_deployment_readiness.md#%EC%B5%9C%EC%8B%A0-%EC%9E%91%EC%97%85-%EC%86%8C%EC%8A%A4%EC%9D%98-%EC%B5%9C%EC%A2%85-%EC%9D%B8%EC%88%98-%EC%A1%B0%EA%B1%B4).
 
 #### If you choose a full WG build
+
+Only when you select **all WGs and all meetings without filters** (`full: true` in `scope.json`)
+does `doctor.py` check free disk space against the previous development environment's
+**disk usage of about 539 GB**. The repository used about 469 GB (319 GB for originals and
+extracted files, 136 GB for parsed output, and 14 GB for ontology input). Docker volumes used
+about 70 GB (62 GB for Qdrant and 8 GB for Neo4j). The check adds these amounts on a shared
+filesystem and checks them separately on distinct filesystems. Peak disk usage, minimum RAM,
+and CPU processing time for a new build require separate measurements.
 
 These examples collect large amounts of data. Specify `--build-mode full` explicitly rather than
 using `--scope RAN1` by itself to start a new full build. Meeting filters do not narrow TS, TR,
@@ -2022,7 +2061,8 @@ For a connection failure in a decision stage that invokes a separate CLI, see [�
 To rerun smoke, follow the [verification resource cleanup in §5.1](#51-verify-a-small-build-with-representative-data).
 
 Return to the same repository root and use the same environment settings and Python.
-Set `PROFILE_ARGS` and `RESOURCE_ARGS` to the profile and limits from the original run.
+Set `PROFILE_ARGS` and `RESOURCE_ARGS` to the original profile, target, and limits.
+If the original run omitted `--target`, keep it omitted.
 The commands below omit `SCOPE_ARGS` to reuse the stored scope. An older full build with
 no mode field resumes under its saved contract. To change specs, meetings,
 or limits, review a separate plan. Ordinary failures and forced stops may leave different
@@ -2237,9 +2277,9 @@ automatic delegation. Follow the relevant feature document for the detailed proc
 
 ### 10.1 Download packages through a proxy without Range requests
 
-Change the package transfer method **without changing the selected data, profile, or resource limits**.
+Change the package transfer method **without changing the selected data, target, profile, or resource limits**.
 Check the OS, Docker, CA, and proxy setup in §§2–4, then move to the source checkout's root from Bash
-in Ubuntu or Linux. These are complete CPU examples **for planning one TS or the TDocs of one
+in Ubuntu or Linux. These personal PC examples use the CPU **for planning one TS or the TDocs of one
 meeting for the first time, or for preparing the same scope again after a package download
 failure**. Choose one and substitute your spec, release, meeting folder, and resource values.
 If you already selected a scope and command, **add only the two environment variables below**.
@@ -2252,7 +2292,7 @@ For a final meeting report, keep `--data-kind meetings` and your meeting selecti
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
 SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --plan --profile cpu --scope RAN1 --build-mode bounded \
+  --plan --target pc --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind TS --spec RAN1:38.214 --release 18 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
@@ -2266,7 +2306,7 @@ thousands of documents. Check the actual folder, download list, and budget with 
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
 SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --plan --profile cpu --scope RAN1 --build-mode bounded \
+  --plan --target pc --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
   --until bounded.meetings.urls \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
@@ -2297,7 +2337,7 @@ build command is:
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
 SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --profile cpu --scope RAN1 --build-mode bounded \
+  --target pc --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind TS --spec RAN1:38.214 --release 18 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
@@ -2309,7 +2349,7 @@ the documents, repeat the command below with only `--until bounded.meetings.urls
 SPECTRA_PYTHON_DOWNLOAD_MODE=bounded \
 SPECTRA_WHEEL_DOWNLOAD_MODE=full \
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --profile cpu --scope RAN1 --build-mode bounded \
+  --target pc --profile cpu --scope RAN1 --build-mode bounded \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
   --until bounded.meetings.urls \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5

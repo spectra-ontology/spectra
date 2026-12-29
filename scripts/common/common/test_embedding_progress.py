@@ -20,7 +20,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import gpu_duty
-from embedding_progress import EmbeddingProgress
+from embedding_progress import EmbeddingProgress, format_tdoc_progress
 
 ROOT = next(path for path in Path(__file__).resolve().parents if (path / ".git").exists())
 
@@ -41,6 +41,25 @@ def tracker(texts, *, existing=()):
     progress = EmbeddingProgress(chunks, existing_ids=set(existing), point_id=lambda row: row["id"],
                                  text_of=lambda row: row["text"], clock=clock)
     return progress, clock
+
+
+class TDocProgressTests(unittest.TestCase):
+    def test_failed_or_unobserved_batches_do_not_report_an_eta(self):
+        for uploaded, failed, elapsed in ((0, 2, 60), (1, 1, 60), (0, 0, 60), (1, 0, 0)):
+            with self.subTest(uploaded=uploaded, failed=failed, elapsed=elapsed):
+                line = format_tdoc_progress(total=3, uploaded=uploaded, existing=0, empty=0,
+                                            failed=failed, elapsed=elapsed)
+                self.assertIn("실패 확인" if failed else "관측 대기", line)
+                self.assertNotIn("남은 시간", line)
+
+    def test_slow_upload_rate_and_remaining_selected_chunks(self):
+        line = format_tdoc_progress(total=6, uploaded=1, existing=2, empty=1, failed=0, elapsed=120)
+        self.assertIn("0.00833 포인트/초", line)
+        self.assertIn("이 단계 남은 시간 약 4분", line)
+        line = format_tdoc_progress(total=2, uploaded=1, existing=0, empty=0, failed=0, elapsed=15)
+        self.assertIn("1분 미만", line)
+        line = format_tdoc_progress(total=2, uploaded=1, existing=1, empty=0, failed=0, elapsed=15)
+        self.assertNotIn("남은 시간", line)
 
 
 class BatchRestTests(unittest.TestCase):

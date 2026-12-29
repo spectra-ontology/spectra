@@ -72,10 +72,13 @@ On each PC, define the build scope through the collection lists and source-speci
 
 ## Define a Scope for Your Work with an Agent
 
-Internal users work with Claude Code or Codex to understand the repository's structure and capabilities and select the WGs, meetings, and functions appropriate to their work.
-The agent checks the current installation and data state and the supported scope for each source type, then connects these to a new build, an update, or a question answering, planning, or reporting task.
-Each PC downloads the official materials for its selected scope and builds its own ontology, KG, and Vector DB.
-The materials and versions actually loaded define the evidence scope for that work.
+After the smoke test, ask Claude Code or Codex your [first question](internal_user_manual.md#first-question).
+Check which parts the current data covers and what else you need. For example, select one specification
+release to check a clause or one meeting's contributions to study the proposals. Either selection gives you a working graph and vector index.
+
+On a [personal PC](internal_install_guide.md#installation-target), leave resources for other work.
+On a server, use the isolated environment and limits assigned by the operator. Measure the time and resources
+your selection uses before deciding how much to add.
 
 Begin with the [agent workflow guide](internal_agent_workflow.md) to establish the objective and scope, then continue with preparation and building in the
 [installation guide](internal_install_guide.md) and representative capability checks in the [user manual](internal_user_manual.md).

@@ -17,19 +17,24 @@ measurement. Fix the cause and check how the rule is enforced and whether simila
 
 **0.2** Describe the scope of a full reading or exhaustive review only as far as it was actually read and checked.
 
-**0.4** Establish the first result to deliver, source type, specification and release or meeting and
-date range, and resource budget. Ask whether the machine is a personal PC or server and whether it is
-dedicated or shared. Check its available RAM and disk space, CPU/GPU, and existing services. Distinguish
-observed values from resources actually allocated by Windows, WSL, Docker, or the server and from the
-RAM, disk growth, and time the user can spare. Check unknowns and start with the smallest supported
-input. The [getting-started guide](../common/process/internal_agent_workflow.md#resource-budget)
-defines how to set a resource budget.
+**0.4** Use one question or report to define the scope of a working database. After a smoke test,
+verify `PASS` and `source_only_work_root` in `result.json` and review the available data first.
+If the user has yet to specify a first result, ask what they want to find out. Use the current
+data if it suffices. If more sources are needed, propose a **bounded build** (`--build-mode bounded`)
+first. It builds a working knowledge graph and vector database from the selected documents. A WG
+identifies an area of interest. Collect an entire WG only when the user explicitly chooses that
+scope. For an unsupported selection, consider a narrower scope or the development needed.
 
-On a personal PC, favor a small working scope and run stages sequentially. For a server, confirm the
-allocated resources, ports, storage, and isolation with its operator. Using a server does not imply an
-entire WG. Choose the CPU or GPU profile separately. A WG identifies a subject area, not a request to
-download everything. Confirm which sources to fetch before starting a working build. Propose a small
-scope that the software supports. Do not silently broaden an unsupported selection to the entire WG.
+Before collection, confirm the source types, specifications and releases or meetings and dates,
+and [resource budget](../common/process/internal_agent_workflow.md#resource-budget). Determine whether
+the machine is a personal PC or server and whether it is dedicated or shared. Check RAM, disk,
+CPU/GPU, and existing services. Distinguish current observations, allocations by Windows, WSL,
+Docker, or the server, and the user's budget for RAM, disk growth, and time. Give the unit and
+source for each count. Label unmeasured sizes and times as unknown. Do not extrapolate from a
+historical full build or smoke test speed. Report remaining time only for the current stage,
+using throughput measured during that stage. On a personal PC, start small and run stages
+sequentially. On a server, confirm the allocation, ports, storage, and isolation with the operator.
+Choose the CPU or GPU profile separately.
 
 Bounded builds support selected TS and TR with a release for each specification in RAN1–RAN5,
 TDocs and final reports for selected meetings in RAN1–RAN5, official CR packs by WG and release, and
@@ -89,17 +94,26 @@ to choose Desktop or Engine on Windows with WSL2, or Engine or an operator-provi
 on Ubuntu Linux, and to confirm Docker access in the current session.
 
 Start a first installation in the received distribution folder. If a Git branch or tag is specified,
-use it. Otherwise use the default branch. `install.sh --smoke --preview` automatically checks the
+use it. Otherwise use the default branch.
+
+The [installation target](../common/process/internal_agent_workflow.md#installation-target) is optional.
+Omitting `--target` preserves the existing behavior of `install.sh`. With `--target pc`, the installer
+honors an explicit `--profile` or the existing profile and defaults to CPU on a fresh installation.
+Run `--target server` directly in an isolated environment on the server. Starting with the preview,
+specify `--profile cpu` or `--profile gpu` and positive values for both `--max-new-gb` and
+`--min-memory-gb`. You can also set `--min-free-gb` to reserve disk space.
+
+`install.sh --smoke --preview` automatically checks the
 distributed files. Continue from the same folder if it passes. If files do not match, preserve existing
 work and obtain the distribution in a new folder as described in
 [the installation guide, §3.3](../common/process/internal_install_guide.md#release-source-check).
 
 Keep `docker` as a supplementary group and retain the account's regular primary GID.
-Do not install, build, or launch the agent under `sg` or `newgrp docker`. Set the scope and
-`--profile cpu|gpu` before installing and inspect them with `install.sh --preview`.
+Do not install, build, or launch the agent under `sg` or `newgrp docker`. Check the selected scope
+and profile with `install.sh --preview` before installing.
 Follow [Running commands and checking results](../common/process/internal_agent_workflow.md#command-checks)
 for complete commands and what to do after success or failure. Check the command's own exit code and
-the full preview JSON. Use the same profile, scope, and resource values in the next step.
+the full preview JSON. Keep the same target, profile, scope, and resource options through preparation and execution.
 `--preview` is read-only. `--plan` prepares the virtual environment, packages, and initial inputs
 and uses the network. The CPU profile uses official CPU PyTorch and `.venv-cpu`. The GPU profile uses
 `.venv`. Verify the profile identity of any existing environment.

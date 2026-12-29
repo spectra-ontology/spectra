@@ -12,6 +12,24 @@ import threading
 import time
 
 
+def format_tdoc_progress(*, total, uploaded, existing, empty, failed, elapsed):
+    """Estimate only this selected TDoc load using its observed upload rate."""
+    counts = (f"  선택한 기고문 적재 · 전체 {total}청크 · 신규 {uploaded} · 기존 {existing}"
+              f" · 빈 본문 {empty} · 임베딩 실패 {failed}")
+    if failed:
+        return counts + " · 실패 확인 후 시간 재산정"
+    if not uploaded or elapsed <= 0:
+        return counts + " · 처리 속도 관측 대기"
+    # The resume lookup covers the entire selection, including later batches.
+    remaining = total - existing - empty - uploaded
+    if remaining <= 0:
+        return counts
+    rate = uploaded / elapsed
+    seconds = remaining / rate
+    estimate = "1분 미만" if seconds < 60 else f"약 {seconds / 60:.0f}분"
+    return counts + f" · {rate:.3g} 포인트/초 · 이 단계 남은 시간 {estimate}"
+
+
 class EmbeddingProgress:
     """Use observed characters and embedding time for a local, approximate ETA.
 

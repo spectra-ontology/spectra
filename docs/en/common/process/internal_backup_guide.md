@@ -2,9 +2,12 @@
 
 **English** · [한국어](../../../common/process/internal_backup_guide.md)
 
-This guide covers disaster recovery for Neo4j and Qdrant built from original materials on your own PC. **Stop writes, shut down both databases cleanly, then preserve a consistent point in time and restore to new, empty volumes.** A Docker volume retains database files when you recreate a container.
+This guide covers disaster recovery for Neo4j and Qdrant built from original materials on your own PC or allocated server. **Stop writes, shut down both databases cleanly, then preserve a consistent point in time and restore to new, empty volumes.** A Docker volume retains database files when you recreate a container.
 
-This backup is for recovering your own build. For a new user's first installation, distribute the source code and use the [installation procedure](internal_install_guide.md) to build from original materials on that user's PC.
+**Use this backup to recover your own build.** The Neo4j volume includes its authentication
+data. Verifying citations also requires the original documents, parsed files, and settings from
+the same point in time. Give colleagues the source distribution so they can
+[build only the materials they need](internal_install_guide.md#bounded-examples) on their PC or allocated server.
 
 | What you want to do | Where to read |
 |---|---|

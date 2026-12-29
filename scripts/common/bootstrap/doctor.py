@@ -8,15 +8,15 @@ Cycle: 설치 환경과 고정 모델의 내용 검증.
   1. 파이썬 판본과 패키지(requirements.txt 의 판본과 대조)
   2. 외부 도구(aria2c · 7z · soffice · pandoc · docker compose)
   3. GPU(CUDA 가 보이는 torch)
-  4. 남은 디스크(지금 이 저장소의 데이터가 차지하는 크기와 대조)
+  4. 가용 디스크와 RAM, 실행 범위와 자원 예산
   5. 포트(Neo4j 는 axis 레지스트리, Qdrant 는 compose 파일이 정한 자리)
   6. 저장소 루트 `.env` 의 NEO4J_PASSWORD
   7. bge-m3 가중치(HuggingFace 캐시, 가중치 파일의 내용 해시로 같은 판인지 대조)
   8. 망 접속(선택 범위의 실행 단계가 받는 곳에 닿는가. 표준 프록시 환경변수를 따른다)
 
-디스크 참고량은 모든 WG · 모든 회의를 지었던 환경의 크기다. 전체 범위를 명시적으로
-선택했을 때만 이 크기와 비교해 부족분을 FAIL로 판정한다. 범위 미선택·부분 범위와
---smoke는 실제 최대 사용량을 측정하지 않았으므로 가용 공간과 WARN을 알린다.
+모든 WG와 모든 회의를 선택했을 때만 과거 전체 구축의 디스크 사용량을 표시하고
+가용 공간이 그보다 작으면 FAIL로 판정한다. 범위 미선택·부분 범위와 --smoke는
+가용 공간과 최대 사용량 미측정을 WARN으로 알린다. 실행 예산은 모든 범위에서 검사한다.
 
 판정:
   FAIL — 하나 이상의 필수 점검 조건을 충족하지 못했다
@@ -249,16 +249,20 @@ def check_disk(rep: Report, *, smoke: bool = False) -> None:
     except ValueError as exc:
         rep.add("disk", "FAIL", "저장 공간 정책", str(exc))
         return
-    need_repo = sum(v for k, v in FOOTPRINT_GB.items() if "볼륨" not in k)
-    need_docker = sum(v for k, v in FOOTPRINT_GB.items() if "볼륨" in k)
+    full = None if smoke else scope_is_full()
+    need_repo = need_docker = 0
+    if full is True:
+        need_repo = sum(v for k, v in FOOTPRINT_GB.items() if "볼륨" not in k)
+        need_docker = sum(v for k, v in FOOTPRINT_GB.items() if "볼륨" in k)
     places = {PROJECT_ROOT: need_repo}
     droot = docker_root()
     if droot is not None and droot.exists():
         places[droot] = places.get(droot, 0) + need_docker
-    elif droot is not None:
-        rep.add("disk", "WARN", str(droot), "Docker 저장 위치를 읽지 못해 볼륨 몫은 저장소 쪽에 더한다")
-        places[PROJECT_ROOT] += need_docker
     else:
+        if droot is not None:
+            note = ("볼륨 몫은 저장소 쪽에 더한다" if full is True else
+                    "Docker가 쓰는 디스크의 여유 공간을 별도로 확인한다")
+            rep.add("disk", "WARN", str(droot), f"Docker 저장 위치를 읽지 못했다. {note}")
         places[PROJECT_ROOT] += need_docker
     # 같은 파일시스템이면 필요량을 합친다.
     by_dev: dict[int, dict] = {}
@@ -267,17 +271,20 @@ def check_disk(rep: Report, *, smoke: bool = False) -> None:
         slot = by_dev.setdefault(dev, {"paths": [], "need": 0, "free": shutil.disk_usage(path).free / 1e9})
         slot["paths"].append(str(path.relative_to(PROJECT_ROOT)) if path == PROJECT_ROOT else str(path))
         slot["need"] += need
-    full = None if smoke else scope_is_full()
     for slot in by_dev.values():
-        if smoke:
-            status = "WARN"
-            detail = (f"남은 {slot['free']:.0f} GB · 대표 입력 소량 검증: 최대 사용량은 별도 측정이 필요하다. "
-                      "모델·가상환경·다운로드 캐시·이미지·DB의 공간을 함께 확인한다")
+        detail = f"가용 디스크 {slot['free']:g} GB · "
+        if full is True:
+            status = "OK" if slot["free"] >= slot["need"] else "FAIL"
+            detail += (f"사전 점검 기준 {slot['need']} GB(과거 전체 WG·회의 구축의 디스크 사용량) · "
+                       "이번 구축의 최대 사용량은 미측정.")
         else:
-            status = ("OK" if slot["free"] >= slot["need"] else "FAIL") if full is True else "WARN"
-            label = "필요" if full is True else "전체 구축 참고"
-            note = "" if full is True else (" · 범위 미선택" if full is None else " · 부분 범위") + "(선택 범위의 최대 사용량은 미측정)"
-            detail = f"남은 {slot['free']:.0f} GB · {label} {slot['need']} GB(과거 전체 WG·회의 구축 크기){note}"
+            status = "WARN"
+            if full is None and not smoke:
+                detail += "범위 미선택 · 최대 사용량은 미측정. 작업 범위와 디스크 예산을 정한다."
+            else:
+                label = "대표 입력 소량 검증" if smoke else "부분 범위"
+                detail += f"{label} · 최대 사용량은 미측정. 디스크 예산과 실제 사용량을 비교한다."
+        detail += " RAM은 [memory]에서 확인한다."
         rep.add("disk", status, " + ".join(p if p != "." else "저장소" for p in slot["paths"]),
                 detail)
 

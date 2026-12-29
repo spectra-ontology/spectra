@@ -36,6 +36,7 @@ if str(_SCRIPTS_COMMON) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_COMMON))
 # 컬렉션별 인코더 모델명·차원은 embedding_registry에서 조회한다.
 from common import qdrant_generation  # noqa: E402
+from common.embedding_progress import format_tdoc_progress  # noqa: E402
 from common.embedding_registry import (  # noqa: E402
     TRUNCATED,
     embed_local,
@@ -685,12 +686,9 @@ def _load_with_clients(config: Config, embedding_client: EmbeddingClient,
                 qdrant_manager.upsert_points(points)
                 total_points += len(points)
 
-            elapsed_so_far = time.time() - start_time
-            rate = total_points / elapsed_so_far if elapsed_so_far > 0 else 0
-            done = total_points + skipped
-            remaining = (len(chunks) - done) / rate if rate > 0 else 0
-            print(f"  진행: {done}/{len(chunks)} 청크 처리 (신규 {total_points}) "
-                  f"({rate:.0f}pt/s, 남은 시간 ~{remaining/60:.0f}분)")
+            print(format_tdoc_progress(total=len(chunks), uploaded=total_points,
+                                       existing=len(existing_ids), empty=empty_dropped,
+                                       failed=embed_failed, elapsed=time.time() - start_time), flush=True)
 
             batch_texts = []
             batch_chunks = []
@@ -726,10 +724,11 @@ def _load_with_clients(config: Config, embedding_client: EmbeddingClient,
     elapsed = time.time() - start_time
 
     # 4. 결과 확인
-    print("\n[4] 적재 완료")
+    print("\n[4] 적재 결과")
     print(f"  총 포인트: {total_points}")
     print(f"  소요 시간: {elapsed:.1f}초")
-    print(f"  처리 속도: {total_points / elapsed:.1f} 포인트/초")
+    if elapsed > 0 and total_points:
+        print(f"  처리 속도: {total_points / elapsed:.3g} 포인트/초")
 
     # 컬렉션 정보 확인
     info = qdrant_manager.get_collection_info()

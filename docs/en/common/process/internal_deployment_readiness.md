@@ -93,8 +93,8 @@ Keep the archive candidate’s `.git` empty so tools can locate the project root
 Prepare Docker on Ubuntu in WSL2 on Windows or on a Linux Ubuntu host.
 From the root of a separate installation copy, run the preview, plan, and execution commands in
 [installation guide §5.1](internal_install_guide.md#51-verify-a-small-build-with-representative-data) in order.
-Pass the same resource limits, appropriate to the current PC, to all three commands.
-You can use an approved Claude Code or Codex conversation or the user's terminal.
+Keep the [installation target](internal_install_guide.md#installation-target), profile and resource limits
+the same across all three commands. On a server, use the isolated environment the operator assigned to you.
 
 When verifying installation for a first-time recipient, check before the first `install.sh` call that the new code copy has no virtual environment,
 and configure package-download and model-cache locations as empty dedicated paths.
@@ -121,7 +121,7 @@ After the run, open `logs/common/bootstrap/smoke-<UTC-timestamp>/result.json` an
 - Inspect `steps[].evidence` where present, including any `full_cq` verdict. `component_only` means the check covered an individual component.
 - Identify the Docker daemon in `namespace.daemon_id`, containers and volumes in `created_services`, and the working directory in `source_only_work_root`.
 
-When `status` is `PASS`, switch to `source_only_work_root` and follow the [user manual](internal_user_manual.md).
+When `status` is `PASS`, read `next_action` and try your [first question](internal_user_manual.md#first-question) in `source_only_work_root`.
 Keep `$PY` set to the absolute path of the Python interpreter in the original installation’s virtual environment.
 
 Record the distribution commit or manifest SHA, OS and Python, virtual-environment and cache state before installation, actual package, source, and model downloads,
@@ -158,6 +158,10 @@ Verify Windows and WSL2 preparation and the internal Claude-account connection o
 The improvement that cleans temporary files from earlier transfers after successful model reception was verified separately in the same new Python environment
 with 18 [downloader regression tests](../../../../scripts/common/bootstrap/test_download_pinned_model.py).
 Resume files for failed or interrupted transfers, other models, and lock files are preserved.
+
+<a id="bounded-cpu-example"></a>
+
+### Building one specification release on CPU
 
 The CPU-only profile was verified in a separate new Python 3.10.12 virtual environment with an empty package cache.
 It downloaded 76 wheels totaling 337,614,717 bytes and installed 28 pinned packages and their dependencies,

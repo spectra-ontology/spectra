@@ -46,17 +46,25 @@ its own databases.
 Get the code from the [public SPECTRA repository](https://github.com/spectra-ontology/spectra).
 For a company-managed Git copy, use the URL your deployment owner provides.
 
-1. **Pick a question and a machine.** On a personal PC, leave RAM and disk space
-   for your other work and start with one source selection. On a shared server,
-   confirm your allocation and an isolated database environment with the
-   operator. The [installation guide](docs/en/common/process/internal_install_guide.md#2-prepare-windows-and-ubuntu)
+**Already passed the smoke test?** Open the [first question guide](docs/en/common/process/internal_agent_workflow.md#after-smoke)
+or paste this into Claude Code or Codex.
+
+> The smoke test passed. Check whether the current data can answer [my first question] and, if I need more sources, help me choose what to include in my database and set resource limits before building it.
+
+| Where you run the installer | How to start |
+|---|---|
+| Personal PC | Use `--target pc`. A fresh installation defaults to CPU. Choose one specification release or one meeting for your first work database. |
+| Allocated server | Run `--target server` in an isolated environment **on the server**. [Set the device, disk growth limit and available RAM floor](docs/en/common/process/internal_install_guide.md#installation-target) with the operator. |
+
+1. **Pick a question and a machine.** The examples below use a personal PC.
+   The [installation guide](docs/en/common/process/internal_install_guide.md#2-prepare-windows-and-ubuntu)
    covers Windows with WSL2 and Docker, as well as Ubuntu directly.
 2. **Preview and verify a fixed sample.** From the repository root in Bash, run
    this preview to check the distribution and see the planned scope without
    writing files or making network requests.
 
    ```bash
-   PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --smoke --profile cpu --preview
+   PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --smoke --profile cpu --preview
    ```
 
    Follow the [smoke test procedure](docs/en/common/process/internal_install_guide.md#51-verify-a-small-build-with-representative-data)
@@ -69,10 +77,10 @@ For a company-managed Git copy, use the URL your deployment owner provides.
    [smoke handoff commands](docs/en/common/process/internal_install_guide.md#51-verify-a-small-build-with-representative-data)
    to set the working directory and use the original installation's Python path.
 
-3. **Build just what you need.** Select one specification and release, one
-   meeting folder, or one of the other supported inputs below. Review the
-   scope and resource limits before building, then expand once the results
-   answer your first question.
+3. **Build only what your question needs.** A bounded build gives you a working
+   graph and vector index. In a [CPU test](docs/en/common/process/internal_deployment_readiness.md#bounded-cpu-example),
+   a single TS 38.201 Release 18 produced 28 graph sections and 21 vector chunks.
+   Measure disk use, RAM and time on your own selection before expanding it.
 
 For a bounded build, `--preview` checks your scope and resource settings. `--plan`
 prepares the virtual environment, packages, and initial inputs. It writes files
@@ -127,7 +135,7 @@ This preview selects just **RAN1 TS 38.214 Release 18**.
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --preview --profile cpu --build-mode bounded --scope RAN1 \
+  --preview --target pc --profile cpu --build-mode bounded --scope RAN1 \
   --data-kind TS --spec RAN1:38.214 --release 18 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
@@ -137,13 +145,18 @@ To analyze meeting contributions, this preview selects one exact meeting folder,
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --preview --profile cpu --build-mode bounded --scope RAN1 \
+  --preview --target pc --profile cpu --build-mode bounded --scope RAN1 \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
+One meeting can contain thousands of contributions. For a first TDoc build,
+[stop at the file list](docs/en/common/process/internal_install_guide.md#bounded-tdocs)
+with `--until bounded.meetings.urls` and review the count before downloading the documents.
+For decisions alone, [select the final report](docs/en/common/process/internal_install_guide.md#bounded-reports).
+
 Set the example resource limits to suit your machine. `--min-memory-gb`
-specifies RAM to leave available, rather than a cap on process memory. See the
+specifies how much RAM to leave available. See the
 [examples by source type](docs/en/common/process/internal_install_guide.md#bounded-examples)
 for electronic and bis meeting folders and the commands to prepare and run
 a build. Bounded TDoc, meeting-report, CR, and email builds each run separately

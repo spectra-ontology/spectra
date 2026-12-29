@@ -66,12 +66,19 @@ SPECTRA는 삼성전자의 지원을 받아 개발되었습니다.
 소스는 [SPECTRA 공개 저장소](https://github.com/spectra-ontology/spectra)에서 받습니다.
 회사에서 별도 Git 저장소를 운영한다면 배포 담당자가 안내한 주소를 사용하세요.
 
+**소량 검증을 마쳤다면** [첫 질문 안내](docs/common/process/internal_agent_workflow.md#after-smoke)를
+따르거나 아래 문장에서 질문만 바꿔 Claude Code 또는 Codex에 입력하세요.
+
+> 소량 검증을 마쳤어요. [첫 질문]에 지금 자료로 답할 수 있는지 확인하고, 자료가 더 필요하면 업무용 DB에 넣을 자료와 자원 한도를 저와 먼저 정해 주세요.
+
+| 실행 위치 | 시작 방법 |
+|---|---|
+| 개인 PC | `--target pc`를 선택합니다. 새 설치의 기본값은 CPU입니다. 첫 업무용 DB는 규격 한 판본이나 회의 한 건으로 시작합니다. |
+| 할당받은 서버 | **서버 안의 독립 환경**에서 `--target server`로 실행합니다. 운영자와 [장치·디스크 증가 한도·가용 RAM 하한](docs/common/process/internal_install_guide.md#installation-target)을 정합니다. |
+
 1. **목표와 실행 환경을 정하고 소스를 받습니다.** 첫 질문이나 보고서 한 건을 정하고,
-   [개인 PC/서버 분기](docs/common/process/internal_agent_workflow.md#installation-target)에서
-   관측한 자원과 실제 할당량, 이번 작업에 허용할 RAM·디스크·시간을 확인합니다.
-   [자원 예산을 정하는 방법](docs/common/process/internal_agent_workflow.md#resource-budget)을 따릅니다. **개인 PC**는 다른 업무와 함께 쓸 자원을
-   남기고 작은 범위부터 시작합니다. **서버**는 운영자와 할당 자원·독립 환경을 확인한 뒤 필요한
-   범위를 정합니다. 기본 예시는 Windows + WSL2 Ubuntu + Docker이며 Linux Ubuntu 직접 설치도
+   [이번 작업에 쓸 자원](docs/common/process/internal_agent_workflow.md#resource-budget)을 확인합니다.
+   아래 예시는 개인 PC 기준입니다. Windows + WSL2 Ubuntu + Docker와 Linux Ubuntu 직접 설치를
    안내합니다. [소스 받기](docs/common/process/internal_install_guide.md#3-전달-파일을-받고-저장소-루트로-이동)와
    [환경 준비](docs/common/process/internal_install_guide.md#2-windows와-ubuntu-준비)를 따르고,
    CPU/GPU에 맞는 설치 프로필을 고릅니다. `sudo`가 필요한 준비는 사용자 또는 운영자가 실행하고,
@@ -81,7 +88,7 @@ SPECTRA는 삼성전자의 지원을 받아 개발되었습니다.
    저장소 루트의 Bash에서 다음 명령을 실행합니다. 이 명령은 파일을 쓰거나 네트워크에 접속하지 않습니다.
 
    ```bash
-   PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --smoke --profile cpu --preview
+   PYTHON=python3.10 bash scripts/common/bootstrap/install.sh --target pc --smoke --profile cpu --preview
    ```
 
    [설치 안내 5.1절](docs/common/process/internal_install_guide.md#51-대표-자료로-소량-구축을-검증한다)의
@@ -94,7 +101,9 @@ SPECTRA는 삼성전자의 지원을 받아 개발되었습니다.
    검증 DB에 맞는 `.env`와 최초 설치 가상환경의 `PY`를 사용하는 전환 절차는
    [설치 안내 5.1절](docs/common/process/internal_install_guide.md#51-대표-자료로-소량-구축을-검증한다)에 있습니다.
 
-3. **업무 자료를 구축하고 필요한 기능을 확장합니다.** 현재 자료로 가능한 업무부터 시작하고,
+3. **질문에 필요한 자료만으로 업무용 DB를 만듭니다.** [CPU 검증 사례](docs/common/process/internal_deployment_readiness.md#bounded-cpu-example)에서는
+   TS 38.201 Release 18 한 건으로 그래프에 절 28개, 벡터 DB에 청크 21개를 적재했습니다.
+   자신의 범위로 디스크 사용량·RAM·처리 시간을 확인하고,
    추가 자료는 아래 [자료·범위 선택](#어떤-자료와-범위를-선택하나요)에서 고릅니다. RAN1~5의
    TS/TR 규격·Release, 회의의 TDoc·최종 회의록, CR 팩 또는 메일 메시지 중 필요한 자료와 자원 한도를 정한 뒤
    **별도 빈 DB 환경에 최초 구축**합니다. 결과를 확인하며 다음 자료와 자신의 분석 기능을 계획합니다.
@@ -175,7 +184,7 @@ Release 18 한 규격을 선택하는 예시입니다.
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --preview --profile cpu --build-mode bounded --scope RAN1 \
+  --preview --target pc --profile cpu --build-mode bounded --scope RAN1 \
   --data-kind TS --spec RAN1:38.214 --release 18 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
@@ -185,11 +194,13 @@ PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
 
 ```bash
 PYTHON=python3.10 bash scripts/common/bootstrap/install.sh \
-  --preview --profile cpu --build-mode bounded --scope RAN1 \
+  --preview --target pc --profile cpu --build-mode bounded --scope RAN1 \
   --data-kind tdoc --meeting RAN1:TSGR1_121 --min-company-tdocs 1 \
   --min-free-gb 5 --max-new-gb 20 --min-memory-gb 2.5
 ```
 
+첫 기고문 구축은 [목록 확인 절차](docs/common/process/internal_install_guide.md#bounded-tdocs)에 따라
+`--until bounded.meetings.urls`로 파일 목록까지만 실행합니다. 건수와 디스크 여유를 확인한 뒤 본문을 받습니다.
 **회의 결정만 확인**하려면 [최종 회의록 선택 예시](docs/common/process/internal_install_guide.md#bounded-reports)의
 `--data-kind meetings` 경로를 사용합니다.
 

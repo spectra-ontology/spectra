@@ -13,9 +13,10 @@
 전달 파일 선별과 검증 상태는 [사내 배포 점검 안내](../../../docs/common/process/internal_deployment_readiness.md)에서 확인합니다.
 
 처음 안내하는 에이전트는 [설치 대상 선택](../../../docs/common/process/internal_agent_workflow.md#installation-target)에
-따라 개인 PC와 서버를 구분하고 실제 메모리·디스크·기존 서비스를 확인합니다. 개인 PC는 작은 업무
-범위로 시작하고, 서버는 운영 담당자와 저장소·서비스 사용 범위 및 갱신 계획을 함께 정합니다.
-CPU/GPU를 고르는 `--profile`은 이 구분과 별도이며, 서버에서도 데이터 범위를 명시합니다.
+따라 메모리·디스크·기존 서비스를 확인합니다. `--target pc`로 새로 설치하면 기본 프로필은 CPU입니다.
+서버에서는 할당받은 독립 환경에서 `--target server`로 실행하고 `--profile cpu` 또는 `--profile gpu`와
+양수인 `--max-new-gb`·`--min-memory-gb`를 미리보기부터 명시합니다. 두 경우 모두 자료를 별도로
+선택합니다. 검증이 끝나면 `result.json`의 `next_action`에 따라 [첫 질문](../../../docs/common/process/internal_agent_workflow.md#after-smoke)을 확인합니다.
 
 WG는 관심 분야를 고르는 조건입니다. 실제 다운로드 범위는 사용할 자료 종류·규격·Release·회의로
 별도로 정합니다. 새 업무 구축은 지원되는 제한 범위에서 시작하며, 전체 경로는
